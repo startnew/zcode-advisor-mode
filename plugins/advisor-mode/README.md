@@ -188,6 +188,8 @@ Look at the newest `hook-debug.log` line with `event` `PreToolUse` in the data d
 
 Verified on Windows 10 with the ZCode desktop app (0.17.3) and Node 24. The advisor subagents need `node` on PATH; "Attach the real conversation" needs a Node that provides `node:sqlite`. macOS and Linux have not been tested.
 
+The hooks fail open by design: if anything goes wrong — `node` missing, a settings file unreadable, an unexpected error — the plugin lets the session continue instead of blocking it. The cost is that neither feature is absolute: a broken hook means "not enforced", never "stuck".
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
