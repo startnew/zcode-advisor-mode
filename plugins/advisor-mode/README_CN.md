@@ -1,6 +1,6 @@
 # Advisor Mode for ZCode（顾问模式）
 
-> **状态：发布候选（0.1.9）。** 仅在 Windows 10、ZCode 0.17.3、Node 24 上实测；干净环境安装链（install → setup → 重启 → 升级 → uninstall）尚未跑过。「随简报附上真实对话」会只读 ZCode 自己的会话数据库，默认关闭。
+> **状态：发布候选（0.1.10）。** 仅在 Windows 10、ZCode 0.17.3、Node 24 上实测；干净环境安装链（install → setup → 重启 → 升级 → uninstall）尚未跑过。「随简报附上真实对话」会只读 ZCode 自己的会话数据库，默认关闭。
 
 让便宜的模型干活，让更强的模型把关。
 
@@ -45,8 +45,18 @@
 | 生效时刻 | 这一轮准备结束时 | 执行者调用顾问的那一刻 |
 | 改变什么 | 拦下一次结束，要求先咨询 | 改写那一次顾问调用，加入摘录 |
 | 是否互相独立 | 是——开一个不会带动另一个 | 是 |
-| 代价 | 改过文件的每一轮多一次咨询 | 顾问请求变大（最多约 16KB） |
+| 代价 | 改过文件的每一轮多一次咨询 | 摘录最多给那一次顾问请求增加 16KB；钩子 32KB 输出上限紧张时，先削摘录 |
 | 出错时 | 放行，允许结束 | 原样调用，不加摘录 |
+
+### 怎么改这两个开关
+
+| 方式 | 做法 | 说明 |
+|---|---|---|
+| 设置页（推荐） | 设置 → 插件管理 → Advisor Mode → 高级，拨动开关 | ZCode 会把值写进 `~/.zcode/cli/config.json` 的 `plugins.options` |
+| 手动覆盖文件 | 在插件数据目录（`~/.zcode/cli/plugins/data/advisor-mode@advisor-mode-plugins/`）的 `flags.json` 里写 `{"enforceFinalReview": true, "attachTranscript": false}` | 优先于配置文件；设置页不可用时的备选 |
+| 直接改配置文件 | 编辑 `~/.zcode/cli/config.json` 中本插件的 `plugins.options` 条目 | 与设置页写的是同一处；钩子只读它 |
+
+三种方式都在**下一次钩子运行**时生效；除了改顾问文件后需要新开会话，其余不用重启。诊断日志的 `flagSource` 字段会记录实际用了哪个来源（`flags-file` 或 `zcode-config`）。
 
 ## 安装
 

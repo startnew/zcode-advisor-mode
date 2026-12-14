@@ -1,6 +1,6 @@
 # Advisor Mode for ZCode
 
-> **Status: release candidate (0.1.9).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
+> **Status: release candidate (0.1.10).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
 
 Let a cheap model do the work, and a stronger model check it.
 
@@ -45,8 +45,18 @@ Read that fourth column carefully: only the two hook features are enforced by th
 | When it acts | At the moment the turn tries to end | At the moment the executor calls an advisor |
 | What it changes | Blocks the stop once and asks for a consultation | Rewrites that one advisor call, adding an excerpt |
 | Independent? | Yes — turning one on does not turn on the other | Yes |
-| Cost | One extra consultation per turn that edited files | Larger advisor requests (up to ~16KB more) |
+| Cost | One extra consultation per turn that edited files | The excerpt adds at most 16KB to that one advisor request; it is cut first if the hook's 32KB output cap is tight |
 | Failure behaviour | Lets the turn end | Lets the call through unchanged |
+
+### How to change them
+
+| Way | What to do | Note |
+|---|---|---|
+| Settings page (recommended) | Settings → Plugin Management → Advisor Mode → Advanced, toggle the switch | ZCode writes the value into `~/.zcode/cli/config.json` under `plugins.options` |
+| Manual override file | Put `{"enforceFinalReview": true, "attachTranscript": false}` in `flags.json` in the plugin data directory, `~/.zcode/cli/plugins/data/advisor-mode@advisor-mode-plugins/` | Wins over the config file; handy when the settings page is unavailable |
+| Config file, by hand | Edit this plugin's entry under `plugins.options` in `~/.zcode/cli/config.json` | Same place the settings page writes; the hook only reads it |
+
+All three forms take effect at the **next hook run**; nothing needs a restart except a new session to pick up a changed advisor file. The diagnostic log's `flagSource` field records which source answered (`flags-file` or `zcode-config`).
 
 ## Install
 

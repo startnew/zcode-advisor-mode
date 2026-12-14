@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.10 (2026-12-14)
+
+- The settings comparison table's cost row no longer says "requests up to ~16KB": 16384 is the excerpt cap, so the wording now says the excerpt adds at most 16KB to that one call and is cut first when the 32KB output cap is tight.
+- Added "How to change them": the settings page, a `flags.json` override in `~/.zcode/cli/plugins/data/advisor-mode@advisor-mode-plugins/`, and the `plugins.options` entry in `~/.zcode/cli/config.json`, with when each takes effect and what `flagSource` reports.
+
 ## 0.1.9 (2026-12-14)
 
 - Documentation: both plugin READMEs gained "Features at a glance" and "the two settings, and how they differ" tables, so each feature's default and — more importantly — who enforces it (prompt only vs hook) is visible at a glance.
