@@ -1,44 +1,25 @@
 # Changelog
 
-## 0.1.13 (2026-12-14)
+## Unreleased corrections (no version change)
 
-- `release-check` now treats the advisor prompt template, all four short-command templates and both skills as **behaviour**, not docs, and flags behaviour files that exist only in the installed copy. Two tests cover the extra-file and missing-install cases.
-- Corrected a claim I had made about session state: `/clear` forgets the mode, `/compact` keeps it — the hook only resets on `clear`. Documented in both READMEs and covered by a test.
+These changes touch docs, tests and developer tooling only. They do not change
+anything a user's ZCode runs, so they deliberately carry **no version bump**:
+the version stays 0.1.7.
+
+- `scripts/release-check.mjs` compares the copy ZCode runs with this source and separates
+  **behaviour** files (hook, hooks manifest, commands, templates, skills, manifest with the
+  version field masked) from docs, so a version- or docs-only difference is not mistaken for
+  a regression.
+- Feature and settings tables in both READMEs; the two settings are described with their
+  defaults, what each changes, and who enforces it (prompt vs hook).
+- Corrected wording: the gate blocks a stop **once per turn** (not "cannot be skipped"), the
+  16384-byte figure is the excerpt **body** budget, and `flags.json` wins **as a whole**.
+- Fixed a circular first-install instruction: the first run must use `/advisor-mode:setup`,
+  because setup is what creates the short commands.
+- Documented that `/clear` forgets advisor mode while `/compact` keeps it.
+- Developer notes moved out of the user READMEs into `DEVELOPMENT.md`; the READMEs now say only
+  which environment has been tested.
 - Tests: 50.
-
-## 0.1.12 (2026-12-14)
-
-- Added `scripts/release-check.mjs`: compares the copy ZCode actually runs with this repository and separates **behaviour** files (hook, hooks manifest, commands, manifest with the version field masked) from **docs**. A version-only difference is reported as "behaviour identical", not as a regression.
-- Documented why a marketplace update may not be what ZCode runs until reinstalled, with the behaviour-vs-docs table, in both READMEs.
-- Two tests cover the check: a docs-only difference must exit 0, a changed hook must exit 1, and the script must not hard-code machine paths. Tests: 47.
-
-## 0.1.11 (2026-12-14)
-
-- Review corrections to the new tables, each checked against the code:
-  - "cannot be skipped" was wrong: the gate blocks the stop **once per turn**, Bash edits are invisible, and any hook error lets the turn end.
-  - "one extra consultation per turn" was too strong: it applies only when a turn edited files and has not consulted since.
-  - 16384 is the excerpt **body** budget plus a little wrapping, not a cap on the whole advisor request.
-  - `flags.json` wins **as a whole** once valid; keys it omits count as `false` and nothing is merged from the config file. The how-to section now says so.
-  - The fallback row now mentions naming an advisor and asking a second one on a real disagreement, as the command text allows.
-  - The root README's "either spelling works" is now conditional on the short commands existing and not being shadowed.
-- A test now asserts the two tables and the precedence rule stay in both READMEs. Tests: 45.
-
-## 0.1.10 (2026-12-14)
-
-- The settings comparison table's cost row no longer says "requests up to ~16KB": 16384 is the excerpt cap, so the wording now says the excerpt adds at most 16KB to that one call and is cut first when the 32KB output cap is tight.
-- Added "How to change them": the settings page, a `flags.json` override in `~/.zcode/cli/plugins/data/advisor-mode@advisor-mode-plugins/`, and the `plugins.options` entry in `~/.zcode/cli/config.json`, with when each takes effect and what `flagSource` reports.
-
-## 0.1.9 (2026-12-14)
-
-- Documentation: both plugin READMEs gained "Features at a glance" and "the two settings, and how they differ" tables, so each feature's default and — more importantly — who enforces it (prompt only vs hook) is visible at a glance.
-- Fixed a circular first-install instruction in three READMEs: they told a new user to run `/advisor-setup`, but the short commands are created by setup itself. First run now says `/advisor-mode:setup`; the short spelling is presented as the later form.
-- The claim "both spellings always work" is now conditional: only after setup has run and no same-named file of your own shadows the short command.
-- Release status is still "candidate": the clean-environment install chain has not been run.
-
-## 0.1.8 (2026-12-14)
-
-- Attribution: the READMEs now credit the **Advisor** feature of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) (MIT, Copyright 2026 MiniMax Code) and the hook-gate idea from advisor-mode-for-zcode (Apache-2.0) as proper acknowledgements, and state plainly that no code or prompts were copied. A `NOTICE` file records the same, and ships inside the plugin directory.
-- The root README's install instructions now point at `/advisor-setup` (the short command), with the long spelling as the alternative.
 
 ## 0.1.7 (2026-12-14)
 

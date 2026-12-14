@@ -1,6 +1,6 @@
 # Advisor Mode for ZCode
 
-> **Status: release candidate (0.1.13).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
+> **Status: release candidate (0.1.7).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
 
 Let a cheap model do the work, and a stronger model check it.
 
@@ -184,50 +184,9 @@ Check in turn: is `node` on PATH; was `/advisor-mode:advisor` run in this conver
 **"Attach transcript" is on, but the advisor seems not to have seen the conversation**
 Look at the newest `hook-debug.log` line with `event` `PreToolUse` in the data directory. It records `dbSource` (which database was used), `attached`, and when `attached` is `false`, a `reason`: `no-session-id`, `db-unreadable`, `node-sqlite-unavailable`, `query-failed`, `no-items`, `already-attached` or `over-byte-budget`. With `attached: true` but the advisor not mentioning the conversation, either your ZCode version does not accept a hook rewriting a call's input or tracks its sessions in a different database/schema: please open an issue with `dbSource`, `schemaMigration` and the `counts` object from that line attached (they hold locations, a schema id and counts only, no content).
 
-## What has been verified
+## Supported environment
 
-### Checking what is actually installed
-
-Plugin updates do not always reach the installed copy immediately: after pulling a new version from the marketplace, the copy ZCode runs stays at the old version until it is reinstalled. To tell a **real** behaviour change apart from a **docs-only** change, compare the copy ZCode runs with this repository:
-
-| File class | Files | What a difference means |
-|---|---|---|
-| Behaviour | `scripts/advisor-hook.mjs`, `hooks/hooks.json`, `commands/*.md`, `plugin.json` with the `version` field ignored | A real behaviour change — reinstall before comparing behaviour |
-| Docs | `README.md`, `README_CN.md`, `templates/short-commands/*` | Text only — the hooks are unaffected |
-
-A difference in `plugin.json` alone (only the `version` string) is not a behaviour change. This repository's release check does exactly that comparison and reports "behaviour identical (only the version field and docs differ)" or "behavioural files differ".
-
-- The user-directory advisor subagent mechanism (model binding, reasoning level, and a full consultation on a real task) has been verified with the ZCode desktop app on Windows 10.
-- The plugin installs from a local-directory marketplace; after install its skills are available and the three advisor files load in new sessions.
-- **ZCode does trigger the hooks**: ZCode's own log records one run of this plugin's hook for a subagent call.
-- **Plugin settings do not reach hooks**: verified on the current ZCode version, which is why the hook reads ZCode's own config file instead. This is based on the ZCode program's actual behaviour, not on its documentation. Verified end-to-end afterwards: the installed plugin's own log shows `flagSource: zcode-config` and both settings read as `true`.
-- **The two hook features have 50 unit tests** (29 for the excerpt, command detection, hook manifest, README invariants, the release check and session lifecycle, 21 for the gate), all using simulated input and simulated session databases created inside the tests, including one where another process holds a write transaction while the hook reads. Creating that database is slow on this machine (about 0.5 s per commit), so the tests build theirs in a single transaction; the hook's own read-only query takes about 1 ms, or about 0.2 s on a 9600-row session. The same was verified against this machine's real database: a read-only query ran to completion in about 1 ms while another process held a write transaction, and returned only committed rows.
-- **A read-only query of the real session database works**: on this machine's actual database, the excerpt builder read the current session (9 and 243 user messages in two sessions) and produced 14.7–16.9KB briefs within the byte budget, without touching other sessions and without blocking ZCode's writes.
-- **Both hook features have now taken effect inside real ZCode sessions** (Windows 10, desktop app, ZCode 0.17.3, Node 24):
-  - `/advisor` and `/advisor-mode:advisor` were both run for real. ZCode submits the **expanded** command body: the log shows `promptKind:"on"`, `expandedCommand:true`, and the session state file turns `"on":true`.
-  - An advisor call was rewritten: the log shows `briefBytes:6323` followed by `attached:true, attachmentBytes:12820, included:183`, and the advisor's actual model request contains the `advisor-mode:transcript-attached v1` marker followed by the excerpt header `（用户消息共 266 条；本次收录 183 条，省略 122 条）`. A rewriting hook does **not** need to return `permissionDecision`; the ZCode program applies `updatedInput` on its own, and the call went through without a prompt.
-  - The Stop gate blocked a turn that had edited a file without consulting (`"result":"block"`, state `blocks:1`), and **let the next turn end** once an advisor had been consulted (`"result":"pass"`, `lastConsultSeq > lastEditSeq`).
-  - A regression fixed in 0.1.4: the expanded body of the on-command contains the sentence "until you run /advisor-off", which an earlier version read as an off-command. Detection now reads the command name only.
-- **Not yet verified**: a clean-environment install chain (install → setup → restart → upgrade → uninstall) on another machine or fresh user directory; macOS and Linux. Treat the current release as a release candidate until that chain is run.
-- Plugin-bundled subagents **are** loaded by the current client, but only after a turn boundary or a new session: a plugin that declares `agents` does not see them in the session where it was installed. Because of that delay, the plugin still does not rely on them and has setup write the advisors to the user directory instead.
-
-## Development
-
-```
-marketplace.json                    self-hosted marketplace manifest
-plugins/advisor-mode/
-  .zcode-plugin/plugin.json         includes the "enforce final review" setting
-  commands/                         advisor / off / setup / uninstall
-  skills/                           setup and uninstall procedures
-  templates/advisor.md              advisor subagent template (placeholders filled by setup)
-  hooks/hooks.json                  the 5 hooks shared by both features
-  scripts/advisor-hook.mjs          the hook script (including excerpt parsing, budgeting and redaction)
-  scripts/release-check.mjs         compares the copy ZCode runs with this source, behaviour vs docs
-  tests/advisor-hook.test.mjs       enforce-final-review unit tests (node --test)
-  tests/attach-transcript.test.mjs  conversation excerpt unit tests (node --test)
-```
-
-The plugin contains no absolute paths and no account-specific model ids. Bump the version in both `plugin.json` and `marketplace.json` whenever the installed content changes.
+Verified on Windows 10 with the ZCode desktop app (0.17.3) and Node 24. The advisor subagents need `node` on PATH; "Attach the real conversation" needs a Node that provides `node:sqlite`. macOS and Linux have not been tested.
 
 ## License
 

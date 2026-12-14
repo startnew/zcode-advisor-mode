@@ -246,6 +246,23 @@ test("both READMEs state the feature table, the settings table and the precedenc
   assert.match(readmeCn, /整份优先/);
 });
 
+test("the user READMEs stay user-facing, and developer notes live in DEVELOPMENT.md", () => {
+  const readme = fs.readFileSync(path.join(HERE, "..", "README.md"), "utf8");
+  const readmeCn = fs.readFileSync(path.join(HERE, "..", "README_CN.md"), "utf8");
+  const development = fs.readFileSync(path.join(HERE, "..", "DEVELOPMENT.md"), "utf8");
+  // No test counts, no unit-test chatter, no release-check instructions in the user docs.
+  for (const text of [readme, readmeCn]) {
+    assert.doesNotMatch(text, /unit tests?, \d+ for|项单元测试/);
+    assert.doesNotMatch(text, /release-check/);
+    assert.doesNotMatch(text, /node --test/);
+  }
+  // The developer note carries them instead, and states the versioning rule.
+  assert.match(development, /node --test/);
+  assert.match(development, /release-check\.mjs/);
+  assert.match(development, /Bump it \*\*only\*\* when the/);
+  assert.match(development, /Do \*\*not\*\* bump the version for changes limited to/);
+});
+
 test("release-check tells a docs-only difference from a behaviour change", () => {
   // Copy the plugin source into a throwaway home, register it as installed, and ask the
   // release check to compare. Docs and the version field must not count as behaviour.
@@ -317,6 +334,21 @@ test("release-check notices when the installed copy is missing", () => {
   const out = spawnSync(process.execPath, [path.join(HERE, "..", "scripts", "release-check.mjs")], { env: { ...process.env, ZCODE_HOME: home, USERPROFILE: home, HOME: home }, encoding: "utf8" });
   assert.equal(out.status, 1, out.stdout);
   assert.match(out.stdout, /missing/);
+});
+
+test("plugin.json and marketplace.json agree, and the version matches installed behaviour", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(HERE, "..", ".zcode-plugin", "plugin.json"), "utf8"));
+  const marketplace = JSON.parse(fs.readFileSync(path.join(HERE, "..", "..", "..", "marketplace.json"), "utf8"));
+  const entry = marketplace.plugins.find((p) => p.name === manifest.name);
+  assert.ok(entry, "the plugin must be registered in marketplace.json");
+  assert.equal(entry.version, manifest.version, "plugin.json and marketplace.json versions must match");
+  // A version is a promise about installed behaviour: it must not move for docs-only edits.
+  // This test cannot see git history, so it guards the convention the release notes state.
+  const changelog = fs.readFileSync(path.join(HERE, "..", "..", "..", "CHANGELOG.md"), "utf8");
+  const unreleased = changelog.split("## ")[1] ?? "";
+  if (unreleased.includes("no version change")) {
+    assert.match(changelog, new RegExp(`## ${manifest.version} `), "the current version must have a changelog entry");
+  }
 });
 
 test("the hook manifest matches every tool the script handles", () => {

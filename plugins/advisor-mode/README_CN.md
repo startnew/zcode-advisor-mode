@@ -1,6 +1,6 @@
 # Advisor Mode for ZCode（顾问模式）
 
-> **状态：发布候选（0.1.13）。** 仅在 Windows 10、ZCode 0.17.3、Node 24 上实测；干净环境安装链（install → setup → 重启 → 升级 → uninstall）尚未跑过。「随简报附上真实对话」会只读 ZCode 自己的会话数据库，默认关闭。
+> **状态：发布候选（0.1.7）。** 仅在 Windows 10、ZCode 0.17.3、Node 24 上实测；干净环境安装链（install → setup → 重启 → 升级 → uninstall）尚未跑过。「随简报附上真实对话」会只读 ZCode 自己的会话数据库，默认关闭。
 
 让便宜的模型干活，让更强的模型把关。
 
@@ -184,50 +184,9 @@ Hook 出错时一律放行：脚本任何异常都以退出码 0 结束并且不
 **开了随简报附上真实对话，但顾问好像没看到对话**
 先看数据目录里 `hook-debug.log` 最新的一行 `event` 为 `PreToolUse` 的记录：`dbSource` 说明用的是哪个数据库，`attached` 是结果；`attached` 为 `false` 时 `reason` 会说明原因（`no-session-id`、`db-unreadable`、`node-sqlite-unavailable`、`query-failed`、`no-items`、`already-attached`、`over-byte-budget`）。`attached: true` 但顾问没提到对话，多半是你的 ZCode 版本不接受钩子替换调用输入，或者会话存在别的数据库/别的表结构；请提 issue，并附上这一行里的 `dbSource`、`schemaMigration` 和 `counts`（只有位置、结构版本号和数量，没有内容）。
 
-## 已验证的范围
+## 运行环境
 
-### 怎么确认实际装的是哪一版
-
-插件更新不一定立刻装进 ZCode：从市场拉到新版本后，ZCode 实际运行的那份副本要等重装才会更新。要区分**真的行为变化**和**只改了文档**，请把 ZCode 运行的那份副本与本仓库对比：
-
-| 文件类别 | 文件 | 有差异意味着 |
-|---|---|---|
-| 行为 | `scripts/advisor-hook.mjs`、`hooks/hooks.json`、`commands/*.md`、忽略 `version` 字段的 `plugin.json` | 真的行为变化——先重装再比较行为 |
-| 文档 | `README.md`、`README_CN.md`、`templates/short-commands/*` | 只是文字，钩子行为不受影响 |
-
-只有 `plugin.json` 的 `version` 字符串不同，不算行为变化。本仓库的发布检查做的正是这个对比，会输出「行为一致（仅版本字段与文档不同）」或「行为文件有差异」。
-
-- 用户目录下的顾问子代理机制（模型绑定、推理强度、真实任务中的完整咨询流程）已在 Windows 10 的 ZCode 桌面版上验证。
-- 插件能从本地目录市场安装，安装后技能可用、三个顾问文件能被新会话加载。
-- **钩子确实会被 ZCode 触发**：ZCode 日志里记录了本插件针对「调用子代理」的钩子运行过一次。
-- **插件设置不会传给钩子**：在当前版本的 ZCode 里核实过，钩子拿不到设置值，所以改为由钩子读取 ZCode 自己的配置文件。这是根据 ZCode 程序里的实际行为定的，不是文档。安装后也做了端到端核对：插件自己的日志显示 `flagSource` 为 `zcode-config`，两个开关都读成了 `true`。
-- **两个钩子功能共有 50 项单元测试**（对话摘录、命令识别、钩子清单、README 关键事实、发布检查与会话生命周期 29 项，强制终审 21 项），用的是模拟的输入和测试内部新建的迷你会话数据库，其中一项由另一个进程持有写事务、钩子同时读取。这台机器上建库很慢（每次提交约 0.5 秒），所以测试把建库放进一个事务；钩子自己的只读查询约 1 毫秒，在 9600 行的会话上约 0.2 秒。同一结论也在本机真实数据库上验证过：另一个进程持有写事务时，只读查询约 1 毫秒内完成，并且只返回已提交的行。
-- **对真实会话数据库的只读查询已经验证**：在本机的真实数据库上，摘录整理器读出了当前会话（两个会话分别有 9 条和 243 条用户消息），在字节上限内生成了 14.7–16.9KB 的简报，没有读到其他会话，也没有阻碍 ZCode 的写入。
-- **两个功能现在都已在真实的 ZCode 会话里生效**（Windows 10、桌面版、ZCode 0.17.3、Node 24）：
-  - `/advisor` 与 `/advisor-mode:advisor` 都真实执行过。ZCode 提交的是**展开后的正文**：日志为 `promptKind:"on"`、`expandedCommand:true`，会话状态文件变为 `"on":true`。
-  - 顾问调用被改写成功：日志为 `briefBytes:6323` 之后 `attached:true, attachmentBytes:12820, included:183`，并且顾问实际收到的模型请求里有 `advisor-mode:transcript-attached v1` 标记和摘录头部「用户消息共 266 条；本次收录 183 条，省略 122 条」。改写钩子**不需要**返回 `permissionDecision`：ZCode 程序会独立应用 `updatedInput`，调用直接通过、没有弹权限确认。
-  - Stop 门拦下了一轮「改了文件却没咨询」的结束（`"result":"block"`，状态 `blocks:1`）；咨询过顾问之后，**下一轮正常结束**（`"result":"pass"`，`lastConsultSeq > lastEditSeq`）。
-  - 0.1.4 修掉一个回归：开启命令的展开正文里含「直到执行 /advisor-off」这句话，旧版会把它读成关闭命令；现在只按命令名判定。
-- **尚未验证**：另一台机器或全新用户目录上的完整安装链（install → setup → 重启 → 升级 → uninstall）；macOS、Linux。在这条链跑通之前，当前版本按「发布候选」对待。
-- 插件自带的子代理**会**被当前客户端加载，但要跨过一个回合的边界：宣布了 `agents` 的插件，在它被安装的那个会话里看不到这些子代理。因为有这个延迟，本插件仍不依赖它们，改为由 setup 生成到用户目录。
-
-## 开发
-
-```
-marketplace.json                    自建市场清单
-plugins/advisor-mode/
-  .zcode-plugin/plugin.json         含「强制终审」设置项
-  commands/                         advisor / off / setup / uninstall
-  skills/                           setup 与 uninstall 的执行步骤
-  templates/advisor.md              顾问子代理模板（占位符由 setup 替换）
-  hooks/hooks.json                  两个功能共用的 5 个钩子
-  scripts/advisor-hook.mjs          钩子脚本（含对话摘录的整理、限量、脱敏）
-  scripts/release-check.mjs         对比 ZCode 实际运行的副本与本仓库源码，区分行为与文档
-  tests/advisor-hook.test.mjs       强制终审的单元测试（node --test）
-  tests/attach-transcript.test.mjs  对话摘录的单元测试（node --test）
-```
-
-插件里没有任何绝对路径和账号专属的模型 id。修改安装内容后必须同时升级 `plugin.json` 和 `marketplace.json` 里的版本号。
+已在 Windows 10 的 ZCode 桌面版（0.17.3）和 Node 24 上验证。顾问子代理需要 PATH 上有 `node`；「随简报附上真实对话」需要该 Node 提供 `node:sqlite`。macOS 与 Linux 尚未测试。
 
 ## 许可证
 
