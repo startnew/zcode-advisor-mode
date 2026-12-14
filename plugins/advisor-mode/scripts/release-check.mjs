@@ -96,7 +96,7 @@ if (fs.existsSync(installed)) {
     for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, item.name);
       if (item.isDirectory()) out.push(...walk(full, base));
-      else out.push(path.relative(base, full));
+      else out.push(path.relative(base, full).split(path.sep).join("/"));
     }
     return out;
   };
@@ -105,6 +105,16 @@ if (fs.existsSync(installed)) {
     if (extra.length) {
       behaviourSame = false;
       console.log(`  extra    ${rel}: ${extra.join(", ")} (in the installed copy, not in this source)`);
+    }
+    // The mirror case: a runnable file this source added but the behaviour list does not name.
+    const srcList = walk(path.join(SOURCE, rel));
+    const listed = new Set(BEHAVIOUR.filter((b) => b.startsWith(`${rel}/`)));
+    // Developer-only tooling is not part of what a user's ZCode runs.
+    const DEV_ONLY = new Set(["scripts/release-check.mjs"]);
+    const unlisted = srcList.filter((f) => !listed.has(`${rel}/${f}`) && !DEV_ONLY.has(`${rel}/${f}`));
+    if (unlisted.length) {
+      behaviourSame = false;
+      console.log(`  unlisted ${rel}: ${unlisted.join(", ")} (runnable file this source has but the behaviour list does not name — add it to BEHAVIOUR)`);
     }
   }
 }

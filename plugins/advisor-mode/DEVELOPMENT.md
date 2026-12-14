@@ -22,13 +22,35 @@ The plugin contains no absolute paths and no account-specific model ids.
 
 ## Versioning
 
-The version in `plugin.json` and `marketplace.json` must always match. Bump it **only** when the
-installed content changes — that is, when a file a user's ZCode actually runs changes: the hook
-script, `hooks.json`, a command, a template, a skill, or the manifest.
+The version in `plugin.json` and `marketplace.json` must always match.
 
-Do **not** bump the version for changes limited to `README.md`, `README_CN.md`, `LICENSE`, `NOTICE`,
-`CHANGELOG.md`, tests, `docs/`, or `scripts/release-check.mjs`. Those are not installed behaviour, and
-a version bump would make every user download a "new version" that behaves exactly like the old one.
+**Bump it when the package changes what a user's ZCode will run or read after install.** That
+means the hook script, `hooks.json`, a command, a template, a skill, the manifest, or the
+README/CHANGELOG text a user sees in the plugin page.
+
+**Do not bump it for changes that a user never receives**: tests, `DEVELOPMENT.md`,
+`scripts/release-check.mjs`, CI files. Those are development artefacts; a version bump would
+make every user download a new version that behaves exactly like the old one.
+
+Two cases that look like docs but are not:
+
+- **A wrong statement about behaviour** (for example, the README claiming a gate "cannot be
+  skipped" when it blocks once per turn): fix the text and ship it in the next release you were
+  going to make anyway; do not invent a release for it. If instead you change the code so the
+  claim becomes true, that is a behaviour change and does get a version.
+- **An attribution or licence fix**: publish it with the next release. A licence correction you
+  are legally obliged to make should not wait for one, and a version bump is not what makes it
+  effective.
+
+Do not erase published versions from the changelog: keep the history, and say plainly what kind
+of change each release was. Renumbering a project after a version reached the public repository
+confuses anyone who installed it.
+
+**Honest note about this project's own history**: version numbers 0.1.8 through 0.1.13 were
+assigned to documentation and tooling changes while this plugin was still in development. Under
+the rule above that was wrong: none of them changed what a user's ZCode runs, so the version
+stays at **0.1.7** and those changes are recorded in the changelog as unreleased corrections.
+The project follows the rule above from here on.
 
 ## What has been verified
 

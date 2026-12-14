@@ -2,24 +2,23 @@
 
 ## Unreleased corrections (no version change)
 
-These changes touch docs, tests and developer tooling only. They do not change
-anything a user's ZCode runs, so they deliberately carry **no version bump**:
-the version stays 0.1.7.
+Documentation, tests and developer tooling only. Nothing a user's ZCode runs changed,
+so the version stays at **0.1.7**.
 
 - `scripts/release-check.mjs` compares the copy ZCode runs with this source and separates
   **behaviour** files (hook, hooks manifest, commands, templates, skills, manifest with the
-  version field masked) from docs, so a version- or docs-only difference is not mistaken for
-  a regression.
-- Feature and settings tables in both READMEs; the two settings are described with their
-  defaults, what each changes, and who enforces it (prompt vs hook).
-- Corrected wording: the gate blocks a stop **once per turn** (not "cannot be skipped"), the
-  16384-byte figure is the excerpt **body** budget, and `flags.json` wins **as a whole**.
+  version field masked) from docs. It now also flags runnable files this source has but the
+  behaviour list omits.
+- Feature and settings tables in both READMEs: each feature's default, and whether a prompt
+  or a hook enforces it; plus a side-by-side table of the two settings.
+- Corrected wording: the gate blocks a stop **once per turn**, 16384 bytes is the excerpt
+  **body** budget, and `flags.json` wins **as a whole**.
 - Fixed a circular first-install instruction: the first run must use `/advisor-mode:setup`,
   because setup is what creates the short commands.
 - Documented that `/clear` forgets advisor mode while `/compact` keeps it.
-- Developer notes moved out of the user READMEs into `DEVELOPMENT.md`; the READMEs now say only
-  which environment has been tested.
-- Tests: 50.
+- Developer notes moved out of the user READMEs into `DEVELOPMENT.md`; the READMEs now say
+  which environment was tested, and that a failing hook lets the session continue.
+- Tests: 53.
 
 ## 0.1.7 (2026-12-14)
 

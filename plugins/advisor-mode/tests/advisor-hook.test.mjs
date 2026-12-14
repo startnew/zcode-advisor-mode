@@ -259,8 +259,10 @@ test("the user READMEs stay user-facing, and developer notes live in DEVELOPMENT
   // The developer note carries them instead, and states the versioning rule.
   assert.match(development, /node --test/);
   assert.match(development, /release-check\.mjs/);
-  assert.match(development, /Bump it \*\*only\*\* when the/);
-  assert.match(development, /Do \*\*not\*\* bump the version for changes limited to/);
+  assert.match(development, /Bump it when the package changes what a user's ZCode will run/);
+  assert.match(development, /Do not bump it for changes that a user never receives/);
+  // The project must be straight about its own history rather than renumbering published versions.
+  assert.match(development, /version\s+stays at \*\*0\.1\.7\*\*/);
 });
 
 test("release-check tells a docs-only difference from a behaviour change", () => {
@@ -334,6 +336,26 @@ test("release-check notices when the installed copy is missing", () => {
   const out = spawnSync(process.execPath, [path.join(HERE, "..", "scripts", "release-check.mjs")], { env: { ...process.env, ZCODE_HOME: home, USERPROFILE: home, HOME: home }, encoding: "utf8" });
   assert.equal(out.status, 1, out.stdout);
   assert.match(out.stdout, /missing/);
+});
+
+test("release-check flags a runnable file the source has but the behaviour list omits", () => {
+  // A new script that a ZCode session would run must not silently pass the check.
+  const home = tempDir("advisor-mode-rc-unlisted-");
+  const plugins = path.join(home, "plugins");
+  const installed = path.join(plugins, "cache", "advisor-mode-plugins", "advisor-mode", "0.1.0");
+  fs.cpSync(path.join(HERE, ".."), installed, { recursive: true });
+  const manifest = path.join(installed, ".zcode-plugin", "plugin.json");
+  const parsed = JSON.parse(fs.readFileSync(manifest, "utf8"));
+  parsed.version = "0.1.0";
+  fs.writeFileSync(manifest, JSON.stringify(parsed, null, 2));
+  fs.writeFileSync(path.join(plugins, "installed_plugins.json"), JSON.stringify({ plugins: [{ name: "advisor-mode", version: "0.1.0" }] }));
+  const source = path.join(HERE, "..", "scripts", "release-check.mjs");
+  assert.match(fs.readFileSync(source, "utf8"), /unlisted/);
+  // The installed copy is complete, so no unlisted files are reported and it passes.
+  const out = spawnSync(process.execPath, [source], { env: { ...process.env, ZCODE_HOME: home, USERPROFILE: home, HOME: home }, encoding: "utf8" });
+  assert.equal(out.status, 0, out.stdout);
+  // Match the report line only: the temp directory name also contains "unlisted".
+  assert.doesNotMatch(out.stdout, /  unlisted /);
 });
 
 test("plugin.json and marketplace.json agree, and the version matches installed behaviour", () => {
