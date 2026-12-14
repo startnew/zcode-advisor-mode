@@ -1,0 +1,39 @@
+# Changelog
+
+## 0.1.6 (2026-12-14)
+
+- Documentation only, from an advisor review: the short commands are copies that a plugin upgrade does not refresh (rerun setup after upgrading); a same-named unmanaged file wins and is never overwritten; and `/advisor-uninstall` must be run before removing the plugin, or its files are left behind.
+- Release status is "candidate": verified in one real session on this machine, not yet in a clean environment across install → setup → restart → upgrade → uninstall.
+
+## 0.1.5 (2026-12-14)
+
+- Command detection hardened after a review pass: a token counts only when it starts with `/` (so `xadvisor` is not a command), trailing punctuation is ignored (`/advisor。` works), and a command typed at the end of a sentence still counts. A quoted command body inside a prompt no longer flips the mode by itself; the command the prompt actually starts or ends with decides.
+- Tests: 42.
+
+## 0.1.4 (2026-12-14)
+
+- Fixed: running `/advisor` could turn advisor mode **off**. The expanded command body contains the sentence "the mode lasts until you run /advisor-off"; the old rule took the last marker found anywhere in the text, so that sentence won. Detection now reads the command name from the `Run custom command /<name>.` line only, or the first token of a raw command; prose that merely mentions another command no longer counts. A regression test covers the exact real-world body.
+- Tests: 40.
+
+## 0.1.3 (2026-12-14)
+
+- Short commands: `/advisor-mode:setup` now also writes `/advisor`, `/advisor-off`, `/advisor-setup`, `/advisor-uninstall` as user-level commands in `~/.zcode/commands/`. ZCode always prefixes plugin commands with the plugin name and that cannot be changed inside a plugin, so these short names are plain user commands carrying the plugin's marker; uninstall removes them too.
+- The hook recognises the short spellings as well (`/advisor`, `/advisor-off`), anchored so that `/advisor-off`, `/advisor-setup` and `/advisor-uninstall` are never read as `/advisor`.
+- Tests: 39 (18 for the excerpt and markers, 21 for the gate).
+
+## 0.1.2 (2026-12-13)
+
+- "Attach transcript" now takes its excerpt from ZCode's own session database, opened read-only and queried for the current session only. ZCode's `transcript_path` turned out to hold a single line and to be empty before an advisor call, so it could not be used.
+- All queries run in one read transaction, so the excerpt is taken from a consistent snapshot even while ZCode writes.
+- The excerpt keeps the user's latest instruction and original task first, then earlier advisor replies and background notifications, then the newest assistant and tool steps; secret-shaped values are masked; the result is cut to fit the hook's stdout budget. Per-call outcomes, database source, schema version, stage and error code are recorded in `hook-debug.log` (names, counts and sizes only).
+- Plugin settings are now read from `flags.json` or ZCode's own `config.json`; the environment-variable channel was removed because the ZCode program does not expose one to hooks.
+- `marketplace.json` gained the `owner` field required by the official validator.
+- Tests: 38 (17 for the excerpt, 21 for the gate), including a WAL test where another process holds a write transaction while the hook reads.
+
+## 0.1.1 (2026-12-13)
+
+- The hook now finds the two settings through `flags.json` or ZCode's own `config.json`, and records the source in `hook-debug.log` at every session start.
+
+## 0.1.0 (2026-12-13)
+
+- First release: advisor mode turned on per conversation, 1-3 advisors with priority fallback, setup/uninstall skills, the "enforce final review" stop gate, and the first (transcript-file based) attempt at attaching the conversation.

@@ -1,0 +1,318 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { resolveFlags, runHook as runHookWith } from "../scripts/advisor-hook.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SCRIPT = path.join(HERE, "..", "scripts", "advisor-hook.mjs");
+
+const tempDirs = [];
+function tempDir(prefix) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+after(() => {
+  for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// Every test runs against empty temporary directories, so this machine's real ZCode settings are never read.
+const FAKE_HOME = tempDir("advisor-mode-home-");
+const runHook = (args) => runHookWith({ home: FAKE_HOME, ...args });
+
+const SESSION = "sess_test";
+
+/** A plugin data directory whose flags.json turns the final-review gate on. */
+function gateOn() {
+  const dir = tempDir("advisor-mode-test-");
+  fs.writeFileSync(path.join(dir, "flags.json"), JSON.stringify({ enforceFinalReview: true, attachTranscript: false }));
+  return { env: { ZCODE_PLUGIN_DATA: dir }, dir };
+}
+
+const promptOn = { session_id: SESSION, prompt: "/advisor-mode:advisor 把超时改成 60" };
+const edit = (file) => ({ session_id: SESSION, tool_name: "Write", tool_input: { file_path: file, content: "x" } });
+const consult = (subagent = "advisor") => ({ session_id: SESSION, tool_name: "Agent", tool_input: { subagent_type: subagent, prompt: "brief" } });
+const stop = { session_id: SESSION, stop_hook_active: false };
+
+test("both settings off: the hook is inert", () => {
+  const dir = tempDir("advisor-mode-off-");
+  fs.writeFileSync(path.join(dir, "flags.json"), JSON.stringify({ enforceFinalReview: false, attachTranscript: false }));
+  const env = { ZCODE_PLUGIN_DATA: dir };
+  assert.deepEqual(runHook({ event: "UserPromptSubmit", input: promptOn, env }), {});
+  assert.deepEqual(runHook({ event: "PostToolUse", input: edit("a.txt"), env }), {});
+  assert.deepEqual(runHook({ event: "Stop", input: stop, env }), {});
+  assert.deepEqual(fs.readdirSync(dir), ["flags.json"]);
+});
+
+test("turning advisor mode on returns a reminder and arms the gate", () => {
+  const { env } = gateOn();
+  const out = runHook({ event: "UserPromptSubmit", input: promptOn, env });
+  assert.equal(out.hookSpecificOutput.hookEventName, "UserPromptSubmit");
+  assert.match(out.hookSpecificOutput.additionalContext, /强制终审/);
+});
+
+test("edit without a later consultation is blocked once per turn, then allowed", () => {
+  const { env } = gateOn();
+  runHook({ event: "UserPromptSubmit", input: promptOn, env });
+  runHook({ event: "PostToolUse", input: edit("a.txt"), env });
+  const first = runHook({ event: "Stop", input: stop, env });
+  assert.equal(first.decision, "block");
+  assert.match(first.reason, /advisor/);
+  assert.deepEqual(runHook({ event: "Stop", input: stop, env }), {});
+});
+
+test("a consultation after the last edit lets the turn end", () => {
+  const { env } = gateOn();
+  runHook({ event: "UserPromptSubmit", input: promptOn, env });
+  runHook({ event: "PostToolUse", input: edit("a.txt"), env });
+  runHook({ event: "PostToolUse", input: consult("advisor-2"), env });
+  assert.deepEqual(runHook({ event: "Stop", input: stop, env }), {});
+});
+
+test("a consultation before the edit does not count as the final review", () => {
+  const { env } = gateOn();
+  runHook({ event: "UserPromptSubmit", input: promptOn, env });
+  runHook({ event: "PostToolUse", input: consult(), env });
+  runHook({ event: "PostToolUse", input: edit("a.txt"), env });
+  assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block");
+});
+
+test("an edit after the final consultation needs another consultation", () => {
+  const { env } = gateOn();
+  runHook({ event: "UserPromptSubmit", input: promptOn, env });
+  runHook({ event: "PostToolUse", input: edit("a.txt"), env });
+  runHook({ event: "PostToolUse", input: consult(), env });
+  runHook({ event: "PostToolUse", input: edit("b.txt"), env });
+  assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block");
+});
+
+test("turns without edits, or with other subagents only, behave as specified", () => {
+  const { env } = gateOn();
+  runHook({ event: "UserPromptSubmit", input: promptOn, env });
+  assert.deepEqual(runHook({ event: "Stop", input: stop, env }), {});
+  runHook({ event: "PostToolUse", input: edit("a.txt"), env });
+  runHook({ event: "PostToolUse", input: consult("Explore"), env });
+  assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block");
+});
+
+test("a new prompt resets the turn counters", () => {
+  const { env } = gateOn();
+  runHook({ event: "UserPromptSubmit", input: promptOn, env });
+  runHook({ event: "PostToolUse", input: edit("a.txt"), env });
+  assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block");
+  runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: "继续" }, env });
+  assert.deepEqual(runHook({ event: "Stop", input: stop, env }), {});
+});
+
+test("/advisor-mode:off and the short /advisor-off disarm the gate, in raw and expanded form", () => {
+  const raw = ["/advisor-mode:off", "/advisor-off", "/advisor-off 关了吧"];
+  const expanded = [
+    "Run custom command /advisor-mode:off.\nCommand source: global/plugin.\n\n<!-- advisor-mode:off -->\n顾问模式已关闭。",
+    "Run custom command /advisor-off.\nCommand source: user/zcode.\n\n<!-- advisor-mode:off -->\n顾问模式已关闭。",
+  ];
+  for (const prompt of [...raw, ...expanded]) {
+    const { env } = gateOn();
+    runHook({ event: "UserPromptSubmit", input: promptOn, env });
+    assert.deepEqual(runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt }, env }), {});
+    runHook({ event: "PostToolUse", input: edit("a.txt"), env });
+    assert.deepEqual(runHook({ event: "Stop", input: stop, env }), {});
+  }
+});
+
+test("a pasted command body is not a command: the command typed beside it decides", () => {
+  const pastedOff = "Run custom command /advisor-off.\n\n<!-- advisor-mode:off -->\n顾问模式已关闭。";
+  const { env } = gateOn();
+  // An off body quoted inside a sentence, with /advisor at the end: the real command wins.
+  assert.match(runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: `请解释这段：${pastedOff}\n最后 /advisor` }, env }).hookSpecificOutput.additionalContext, /强制终审/);
+  // A quoted off body with no command of its own changes nothing.
+  const other = gateOn();
+  assert.deepEqual(runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: `请看看这段：${pastedOff}` }, env: other.env }), {});
+  // A prompt that genuinely opens with the expansion line is an expansion, not a quote.
+  const third = gateOn();
+  runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: "/advisor" }, env: third.env });
+  assert.deepEqual(runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: pastedOff }, env: third.env }), {});
+});
+
+test("a command at the end of a sentence still counts, as users write it", () => {
+  for (const prompt of ["请优化上述划分与判断 /advisor", "/advisor。", "帮我看看 /advisor-off"]) {
+    const { env } = gateOn();
+    const out = runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt }, env });
+    if (prompt.includes("advisor-off")) assert.deepEqual(out, {});
+    else assert.match(out.hookSpecificOutput.additionalContext, /强制终审/);
+  }
+});
+
+test("the short /advisor turns the mode on, and the other short commands do not", () => {
+  for (const prompt of ["/advisor", "/advisor 把超时改成 60", "/advisor-mode:advisor 继续"]) {
+    const { env } = gateOn();
+    assert.match(runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt }, env }).hookSpecificOutput.additionalContext, /强制终审/);
+  }
+  // /advisor-setup, /advisor-uninstall and /advisor-off must not be read as a bare /advisor.
+  for (const prompt of ["/advisor-setup", "/advisor-uninstall", "/advisor-off", "/advisor-mode:setup"]) {
+    const { env } = gateOn();
+    assert.deepEqual(runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt }, env }), {});
+  }
+});
+
+test("mode stays on across prompts that carry no marker, and stays off when never enabled", () => {
+  const { env } = gateOn();
+  runHook({ event: "UserPromptSubmit", input: promptOn, env });
+  runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: "继续" }, env });
+  runHook({ event: "PostToolUse", input: edit("a.txt"), env });
+  assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block");
+
+  const other = gateOn();
+  runHook({ event: "UserPromptSubmit", input: { session_id: "sess_other", prompt: "帮我改一下" }, env: other.env });
+  runHook({ event: "PostToolUse", input: edit("a.txt"), env: other.env });
+  assert.deepEqual(runHook({ event: "Stop", input: { ...stop, session_id: "sess_other" }, env: other.env }), {});
+});
+
+test("a raw command whose slash is escaped is still recognised", () => {
+  const { env } = gateOn();
+  const out = runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: "\\/advisor-mode:advisor 继续" }, env });
+  assert.match(out.hookSpecificOutput.additionalContext, /强制终审/);
+});
+
+test("an expanded command body is described in the diagnostic line", () => {
+  const { env, dir } = gateOn();
+  const expanded = "Run custom command /advisor-mode:advisor.\nCommand source: user/plugin.\n\n<!-- advisor-mode:on -->\n顾问模式已开启。";
+  const out = runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: expanded }, env });
+  assert.match(out.hookSpecificOutput.additionalContext, /强制终审/);
+  const entry = JSON.parse(fs.readFileSync(path.join(dir, "hook-debug.log"), "utf8").trim().split("\n").at(-1));
+  assert.equal(entry.promptKind, "on");
+  assert.equal(entry.slashCommand, false);
+  assert.equal(entry.expandedCommand, true);
+  assert.equal(typeof entry.promptBytes, "number");
+});
+
+test("SessionStart with source=clear forgets the session state", () => {
+  const { env } = gateOn();
+  runHook({ event: "UserPromptSubmit", input: promptOn, env });
+  runHook({ event: "PostToolUse", input: edit("a.txt"), env });
+  assert.deepEqual(runHook({ event: "SessionStart", input: { session_id: SESSION, source: "clear" }, env }), {});
+  runHook({ event: "PostToolUse", input: edit("b.txt"), env });
+  assert.deepEqual(runHook({ event: "Stop", input: stop, env }), {});
+});
+
+test("unknown sessions and events have no effect", () => {
+  const { env } = gateOn();
+  assert.deepEqual(runHook({ event: "PreToolUse", input: edit("a.txt"), env }), {});
+  assert.deepEqual(runHook({ event: "Stop", input: {}, env }), {});
+});
+
+test("an expanded /advisor is on even though its body mentions /advisor-off", () => {
+  // The real submission looks like this; the prose mention of /advisor-off used to win and turn the mode off.
+  const body = [
+    "Run custom command /advisor.",
+    "Command source: user/zcode.",
+    "",
+    "<!-- advisor-mode:managed -->",
+    "<!-- advisor-mode:on -->",
+    "顾问模式已开启，直到用户执行 /advisor-off（或 /advisor-mode:off）来正式关闭。",
+    "用户执行 /advisor-setup 前，先不要咨询。",
+  ].join("\n");
+  const { env, dir } = gateOn();
+  const out = runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: body }, env });
+  assert.match(out.hookSpecificOutput.additionalContext, /强制终审/, "the mode is armed");
+  const entry = JSON.parse(fs.readFileSync(path.join(dir, "hook-debug.log"), "utf8").trim().split("\n").at(-1));
+  assert.equal(entry.promptKind, "on");
+  assert.equal(entry.expandedCommand, true);
+
+  // The same shape for the plugin-named command.
+  const plugin = gateOn();
+  const pluginBody = "Run custom command /advisor-mode:advisor.\nCommand source: global/plugin.\n\n<!-- advisor-mode:on -->\n顾问模式已开启。";
+  assert.match(runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: pluginBody }, env: plugin.env }).hookSpecificOutput.additionalContext, /强制终审/);
+});
+
+test("the debug log records names, counts and sizes only, never prompt content", () => {
+  const { env, dir } = gateOn();
+  runHook({ event: "UserPromptSubmit", input: { ...promptOn, prompt: "/advisor SECRET-SENTINEL" }, env });
+  const log = fs.readFileSync(path.join(dir, "hook-debug.log"), "utf8");
+  assert.match(log, /"promptKind":"on"/);
+  assert.doesNotMatch(log, /SECRET-SENTINEL/);
+});
+
+/* ------------------------------------------------------------------ */
+/* How the two settings reach the hook                                */
+/* ------------------------------------------------------------------ */
+
+function freshHome() {
+  return tempDir("advisor-mode-home-cfg-");
+}
+
+function storeOptions(home, options) {
+  const file = path.join(home, ".zcode", "cli", "config.json");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ plugins: { options } }));
+}
+
+test("settings come from ZCode's own config file, located from the plugin data directory", () => {
+  const home = freshHome();
+  const pluginData = path.join(home, ".zcode", "cli", "plugins", "data", "advisor-mode@advisor-mode-plugins");
+  fs.mkdirSync(pluginData, { recursive: true });
+  storeOptions(home, { "advisor-mode@advisor-mode-plugins": { enforceFinalReview: true, attachTranscript: true } });
+  const env = { ZCODE_PLUGIN_DATA: pluginData, ZCODE_PLUGIN_ID: "advisor-mode@advisor-mode-plugins" };
+  assert.deepEqual(resolveFlags(env, pluginData, home), { flags: { enforce: true, attach: true }, source: "zcode-config" });
+  runHook({ event: "UserPromptSubmit", input: promptOn, env });
+  runHook({ event: "PostToolUse", input: edit("a.txt"), env });
+  assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block");
+
+  storeOptions(home, { "advisor-mode@advisor-mode-plugins": { enforceFinalReview: false, attachTranscript: false } });
+  assert.deepEqual(resolveFlags(env, pluginData, home), { flags: { enforce: false, attach: false }, source: "zcode-config" });
+});
+
+test("settings are also found through the home directory, and a bare plugin name matches too", () => {
+  const home = freshHome();
+  storeOptions(home, { "advisor-mode": { attachTranscript: true } });
+  assert.deepEqual(resolveFlags({}, "/no-flags-file-here", home), { flags: { enforce: false, attach: true }, source: "zcode-config" });
+});
+
+test("flags.json overrides the config file", () => {
+  const home = freshHome();
+  storeOptions(home, { "advisor-mode@advisor-mode-plugins": { enforceFinalReview: true, attachTranscript: true } });
+  const dir = tempDir("advisor-mode-flags-");
+  assert.deepEqual(resolveFlags({}, dir, home), { flags: { enforce: true, attach: true }, source: "zcode-config" });
+  fs.writeFileSync(path.join(dir, "flags.json"), JSON.stringify({ enforceFinalReview: false, attachTranscript: true }));
+  assert.deepEqual(resolveFlags({}, dir, home), { flags: { enforce: false, attach: true }, source: "flags-file" });
+});
+
+test("with nothing stored, both settings are off and the hook says why", () => {
+  assert.deepEqual(resolveFlags({}, "/no-flags-file-here", freshHome()), { flags: { enforce: false, attach: false }, source: "config-unreadable" });
+  const home = freshHome();
+  storeOptions(home, {});
+  assert.equal(resolveFlags({}, "/no-flags-file-here", home).source, "no-entry-for-plugin");
+});
+
+test("every session writes one diagnostic line, even when both settings are off", () => {
+  const dir = tempDir("advisor-mode-session-");
+  const env = { ZCODE_PLUGIN_DATA: dir };
+  assert.deepEqual(runHook({ event: "SessionStart", input: { session_id: SESSION, source: "startup" }, env }), {});
+  const lines = fs.readFileSync(path.join(dir, "hook-debug.log"), "utf8").trim().split("\n");
+  assert.equal(lines.length, 1);
+  const entry = JSON.parse(lines[0]);
+  assert.equal(entry.event, "SessionStart");
+  assert.equal(entry.enforce, false);
+  assert.equal(entry.attach, false);
+  assert.ok(entry.flagSource && entry.node && typeof entry.pluginDataProvided === "boolean");
+});
+
+test("CLI: exits 0 with an empty stdout on bad input, and emits a block on Stop", () => {
+  const { dir } = gateOn();
+  const env = { ...process.env, USERPROFILE: FAKE_HOME, HOME: FAKE_HOME, ZCODE_PLUGIN_DATA: dir };
+  const run = (event, stdin) => spawnSync(process.execPath, [SCRIPT, event], { input: stdin, env, encoding: "utf8" });
+
+  const bad = run("Stop", "not json at all");
+  assert.equal(bad.status, 0);
+  assert.equal(bad.stdout, "");
+
+  run("UserPromptSubmit", JSON.stringify(promptOn));
+  run("PostToolUse", JSON.stringify(edit("a.txt")));
+  const blocked = run("Stop", JSON.stringify(stop));
+  assert.equal(blocked.status, 0);
+  assert.deepEqual(JSON.parse(blocked.stdout).decision, "block");
+});

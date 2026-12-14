@@ -1,0 +1,3 @@
+# Force LF line endings: YAML frontmatter in agent and command files must parse
+# identically on Windows, macOS and Linux.
+* text=auto eol=lf

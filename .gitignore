@@ -1,0 +1,11 @@
+# Local artifacts that must never be published
+*.log
+hook-debug.log*
+state/
+flags.json
+node_modules/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store
+Thumbs.db

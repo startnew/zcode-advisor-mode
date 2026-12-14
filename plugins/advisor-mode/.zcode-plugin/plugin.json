@@ -1,0 +1,37 @@
+{
+  "name": "advisor-mode",
+  "displayName": "Advisor Mode",
+  "version": "0.1.6",
+  "description": "Advisor mode for ZCode: a cheap main model does the work and consults stronger reviewer subagents before substantive work, when stuck, before changing approach, and before declaring the task complete.",
+  "description_i18n": {
+    "en": "Advisor mode for ZCode: a cheap main model does the work and consults stronger reviewer subagents before substantive work, when stuck, before changing approach, and before declaring the task complete.",
+    "zh-CN": "ZCode 顾问模式：便宜的执行模型负责干活，在动手前、卡住时、准备换方向时、认为任务完成时，把工作写成简报交给更强的审阅子代理把关。"
+  },
+  "author": {
+    "name": "start new"
+  },
+  "license": "MIT",
+  "keywords": [
+    "advisor",
+    "reviewer",
+    "subagent",
+    "verification",
+    "cost-saving"
+  ],
+  "commands": "commands",
+  "skills": "skills",
+  "userConfig": {
+    "enforceFinalReview": {
+      "title": "强制终审",
+      "description": "开启后，顾问模式生效的对话里，只要这一轮改过文件，就必须在改完之后咨询过顾问才能结束；否则会被拦下一次。需要 node 在 PATH 上。出错时一律放行。",
+      "type": "boolean",
+      "default": false
+    },
+    "attachTranscript": {
+      "title": "随简报附上真实对话（实验功能）",
+      "description": "开启后，执行者每次调用顾问时，钩子会把本次对话的摘录（有长度上限，已尽力脱敏）自动附在简报后面。摘录只读地取自 ZCode 的会话数据库，只查当前会话，不落盘；它会被发送给顾问所用模型的提供方，可能包含脱敏未覆盖的密钥和个人内容。出错或超长时原样调用。需要 PATH 上的 node 支持 node:sqlite。",
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

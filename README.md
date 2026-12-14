@@ -1,0 +1,21 @@
+# zcode-advisor-mode
+
+ZCode plugin marketplace hosting **Advisor Mode** (顾问模式): a cheap executor model consults stronger reviewer subagents at the key points of a task.
+
+- 中文说明：[plugins/advisor-mode/README_CN.md](plugins/advisor-mode/README_CN.md)
+- English: [plugins/advisor-mode/README.md](plugins/advisor-mode/README.md)
+- Changes: [CHANGELOG.md](CHANGELOG.md)
+
+## Install
+
+In ZCode, open **Settings → Plugin Management → Discover**, click **+**, and add this repository (or a local clone's directory). Install **Advisor Mode**, start a new session, and run `/advisor-mode:setup`.
+
+在 ZCode 的 **设置 → 插件管理 → 发现** 里点 **+** 添加本仓库（或克隆到本地的目录），安装 **Advisor Mode**，新开会话后执行 `/advisor-mode:setup`。
+
+Two optional switches in the plugin settings, both off by default: **enforce final review** (a turn that edited files must consult an advisor before it may end) and **attach transcript** (experimental: an excerpt of the real conversation is appended to each advisor call, read read-only from ZCode's own session database, current session only). Details, privacy notes and limits are in the plugin READMEs above.
+
+插件设置里有两个可选开关，默认都关闭：**强制终审**（改过文件的一轮必须在结束前咨询顾问）和**随简报附上真实对话**（实验功能：只读地从 ZCode 会话数据库取出当前会话的摘录，附在每次顾问调用后面）。细节、隐私说明和限制见上面两份插件说明。
+
+## License
+
+MIT

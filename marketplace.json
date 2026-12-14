@@ -1,0 +1,36 @@
+{
+  "name": "advisor-mode-plugins",
+  "owner": {
+    "name": "start new"
+  },
+  "description": "Self-hosted ZCode plugin marketplace for the advisor-mode plugin.",
+  "description_i18n": {
+    "en": "Self-hosted ZCode plugin marketplace for the advisor-mode plugin.",
+    "zh-CN": "advisor-mode 插件的自建 ZCode 插件市场。"
+  },
+  "plugins": [
+    {
+      "name": "advisor-mode",
+      "source": "./plugins/advisor-mode",
+      "displayName": "Advisor Mode",
+      "description": "Advisor mode for ZCode: a cheap main model does the work and consults stronger reviewer subagents before substantive work, when stuck, before changing approach, and before declaring the task complete.",
+      "description_i18n": {
+        "en": "Advisor mode for ZCode: a cheap main model does the work and consults stronger reviewer subagents before substantive work, when stuck, before changing approach, and before declaring the task complete.",
+        "zh-CN": "ZCode 顾问模式：便宜的执行模型负责干活，在动手前、卡住时、准备换方向时、认为任务完成时，把工作写成简报交给更强的审阅子代理把关。"
+      },
+      "version": "0.1.6",
+      "author": {
+        "name": "start new"
+      },
+      "category": "productivity",
+      "keywords": [
+        "advisor",
+        "reviewer",
+        "subagent",
+        "verification",
+        "cost-saving"
+      ],
+      "license": "MIT"
+    }
+  ]
+}
