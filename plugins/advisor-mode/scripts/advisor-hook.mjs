@@ -562,7 +562,7 @@ export function buildBriefWithExcerpt({ brief, rows, toolInput, sourceLabel, max
     const header =
       `${ATTACH_MARKER}\n以下是与本次会话真实记录的摘录，由钩子从 ZCode 的会话记录里自动取出并附加（来源：${sourceLabel}），不是执行者写的。` +
       `它经过截断和尽力而为的脱敏，不代表完整对话。\n` +
-      `（用户消息共 ${counts.user} 条；本次收录 ${excerpt.included} 条，省略 ${excerpt.omitted} 条）\n` +
+      `（用户消息共 ${counts.user} 条；摘录含各类条目共 ${excerpt.included + excerpt.omitted} 条，本次收录 ${excerpt.included} 条，省略 ${excerpt.omitted} 条）\n` +
       `<<< 对话记录开始 >>>\n`;
     const footer = "\n<<< 对话记录结束 >>>";
     const prompt = `${brief}\n\n${header}${body}${footer}`;

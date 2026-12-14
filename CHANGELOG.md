@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.7 (2026-12-14)
+
+- Fixed a real gap found in review: the `PostToolUse` matcher listed `Agent` but not `Task`, while the hook script handles both. A consultation made through `Task` would not have counted, so the Stop gate could have blocked a turn that had in fact consulted. Both matchers now list both tools, and a new manifest-level test fails if a tool the script handles is missing from either matcher.
+- Excerpt header now says the two counts apart, so "user messages" is not read as the same total as "entries included/omitted".
+- Informed consent reworded: the excerpt goes to whichever advisor actually answers, including the fallback one; the executor's brief itself is not redacted.
+- Both plugin READMEs now open with a short "release candidate, Windows/ZCode/Node versions, clean install chain not yet run" status line.
+- Tests: 44.
+
 ## 0.1.6 (2026-12-14)
 
 - Documentation only, from an advisor review: the short commands are copies that a plugin upgrade does not refresh (rerun setup after upgrading); a same-named unmanaged file wins and is never overwritten; and `/advisor-uninstall` must be run before removing the plugin, or its files are left behind.

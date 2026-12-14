@@ -1,5 +1,7 @@
 # Advisor Mode for ZCode
 
+> **Status: release candidate (0.1.7).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
+
 Let a cheap model do the work, and a stronger model check it.
 
 Once enabled, the main model (the executor) hands its work to a stronger "advisor" subagent at four points: before substantive work, when stuck, before changing approach, and when it believes the task is complete. The advisor checks the work against your own words, names risks, and gives checks you can run right now. The executor still delivers the final result.
@@ -115,7 +117,7 @@ On the ZCode version I tested, plugin settings are **not** passed to hooks: ther
 - The hook opens ZCode's config file read-only. It never modifies it.
 - If a future ZCode version changes that file's layout, both features silently stop working (back to "not enforced"). `flagSource` in the diagnostic log then shows `config-unreadable` or `no-entry-for-plugin`.
 
-Turning on "Attach transcript" means you know and agree that each advisor call sends an excerpt of this conversation to the provider of the advisor's model, and that the excerpt may contain keys and personal content the redaction did not cover. Who receives it depends on the models you chose for the advisors at setup.
+Turning on "Attach transcript" means you know and agree that: every consultation sends a limited excerpt of this conversation to the model provider of **whichever advisor actually answers, including the one it falls back to**; the excerpt may contain keys and personal information the best-effort redaction did not cover, and the executor's brief itself is not redacted; so do not turn it on for a conversation with sensitive material unless you accept that. Who receives it depends on the models you chose at setup.
 
 ## Troubleshooting
 
@@ -146,7 +148,7 @@ Look at the newest `hook-debug.log` line with `event` `PreToolUse` in the data d
 - The plugin installs from a local-directory marketplace; after install its skills are available and the three advisor files load in new sessions.
 - **ZCode does trigger the hooks**: ZCode's own log records one run of this plugin's hook for a subagent call.
 - **Plugin settings do not reach hooks**: verified on the current ZCode version, which is why the hook reads ZCode's own config file instead. This is based on the ZCode program's actual behaviour, not on its documentation. Verified end-to-end afterwards: the installed plugin's own log shows `flagSource: zcode-config` and both settings read as `true`.
-- **The two hook features have 42 unit tests** (21 for the excerpt and command detection, 21 for the gate), all using simulated input and simulated session databases created inside the tests, including one where another process holds a write transaction while the hook reads. Creating that database is slow on this machine (about 0.5 s per commit), so the tests build theirs in a single transaction; the hook's own read-only query takes about 1 ms, or about 0.2 s on a 9600-row session. The same was verified against this machine's real database: a read-only query ran to completion in about 1 ms while another process held a write transaction, and returned only committed rows.
+- **The two hook features have 44 unit tests** (23 for the excerpt, command detection and hook manifest, 21 for the gate), all using simulated input and simulated session databases created inside the tests, including one where another process holds a write transaction while the hook reads. Creating that database is slow on this machine (about 0.5 s per commit), so the tests build theirs in a single transaction; the hook's own read-only query takes about 1 ms, or about 0.2 s on a 9600-row session. The same was verified against this machine's real database: a read-only query ran to completion in about 1 ms while another process held a write transaction, and returned only committed rows.
 - **A read-only query of the real session database works**: on this machine's actual database, the excerpt builder read the current session (9 and 243 user messages in two sessions) and produced 14.7–16.9KB briefs within the byte budget, without touching other sessions and without blocking ZCode's writes.
 - **Both hook features have now taken effect inside real ZCode sessions** (Windows 10, desktop app, ZCode 0.17.3, Node 24):
   - `/advisor` and `/advisor-mode:advisor` were both run for real. ZCode submits the **expanded** command body: the log shows `promptKind:"on"`, `expandedCommand:true`, and the session state file turns `"on":true`.

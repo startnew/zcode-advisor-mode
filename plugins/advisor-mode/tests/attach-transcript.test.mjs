@@ -139,6 +139,8 @@ test("an advisor call gets the user's words, the earlier advisor reply and recen
   assert.match(prompt, /工具调用 Read/);
   assert.doesNotMatch(prompt, /REASONING-TEXT|PREVIOUS-BRIEF|SYNTHETIC-NOISE/);
   assert.match(prompt, /用户消息共 2 条/);
+  // Two different counts, said separately: user messages vs entries of all kinds.
+  assert.match(prompt, /摘录含各类条目共 \d+ 条，本次收录 \d+ 条，省略 \d+ 条/);
 });
 
 test("updatedInput carries the other input fields through unchanged", needsSqlite, () => {

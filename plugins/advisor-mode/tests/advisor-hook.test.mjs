@@ -229,6 +229,29 @@ test("an expanded /advisor is on even though its body mentions /advisor-off", ()
   assert.match(runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: pluginBody }, env: plugin.env }).hookSpecificOutput.additionalContext, /强制终审/);
 });
 
+test("the hook manifest matches every tool the script handles", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(HERE, "..", "hooks", "hooks.json"), "utf8"));
+  const matcherOf = (event) => manifest.hooks[event].flatMap((entry) => (entry.matcher ?? "").split("|").filter(Boolean));
+  const mustMatch = (event, tools, label) => {
+    const listed = new Set(matcherOf(event));
+    for (const tool of tools) assert.ok(listed.has(tool), `${label}: ${event} must match ${tool}`);
+  };
+  const agentTools = ["Agent", "Task"]; // AGENT_TOOLS in the script
+  const editTools = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
+  mustMatch("PreToolUse", agentTools, "consultations before the call");
+  mustMatch("PostToolUse", [...editTools, ...agentTools], "edits and consultations after the call");
+});
+
+test("a consultation through Task also lets the turn end", () => {
+  const { env } = gateOn();
+  runHook({ event: "UserPromptSubmit", input: promptOn, env });
+  runHook({ event: "PostToolUse", input: { session_id: SESSION, tool_name: "Write", tool_input: { file_path: "a.txt" } }, env });
+  assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block");
+  // Consulting through the Task tool must count exactly like Agent.
+  runHook({ event: "PostToolUse", input: { session_id: SESSION, tool_name: "Task", tool_input: { subagent_type: "advisor", prompt: "brief" } }, env });
+  assert.deepEqual(runHook({ event: "Stop", input: stop, env }), {});
+});
+
 test("the debug log records names, counts and sizes only, never prompt content", () => {
   const { env, dir } = gateOn();
   runHook({ event: "UserPromptSubmit", input: { ...promptOn, prompt: "/advisor SECRET-SENTINEL" }, env });
