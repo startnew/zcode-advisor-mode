@@ -252,23 +252,7 @@ test("release-check tells a docs-only difference from a behaviour change", () =>
   const home = tempDir("advisor-mode-rc-");
   const plugins = path.join(home, "plugins");
   const installed = path.join(plugins, "cache", "advisor-mode-plugins", "advisor-mode", "0.1.0");
-  fs.mkdirSync(installed, { recursive: true });
-  for (const rel of [
-    "scripts/advisor-hook.mjs",
-    "hooks/hooks.json",
-    "commands/advisor.md",
-    "commands/off.md",
-    "commands/setup.md",
-    "commands/uninstall.md",
-    ".zcode-plugin/plugin.json",
-    "README.md",
-    "README_CN.md",
-    "templates/advisor.md",
-    "templates/short-commands/advisor.md",
-  ]) {
-    fs.mkdirSync(path.dirname(path.join(installed, rel)), { recursive: true });
-    fs.copyFileSync(path.join(HERE, "..", rel), path.join(installed, rel));
-  }
+  fs.cpSync(path.join(HERE, ".."), installed, { recursive: true });
   // The installed manifest reports an older version; the docs differ. Behaviour is the same.
   const manifest = path.join(installed, ".zcode-plugin", "plugin.json");
   const parsed = JSON.parse(fs.readFileSync(manifest, "utf8"));
@@ -292,6 +276,47 @@ test("release-check tells a docs-only difference from a behaviour change", () =>
 test("release-check uses no machine-specific paths in its output contract", () => {
   const source = fs.readFileSync(path.join(HERE, "..", "scripts", "release-check.mjs"), "utf8");
   assert.doesNotMatch(source, /C:\\\\Users|E:\\\\code/, "paths must come from ZCODE_HOME or the home directory");
+});
+
+test("SessionStart clears state on clear but keeps it on compact", () => {
+  // Only source === "clear" resets the session; compact keeps the mode on.
+  const { env } = gateOn();
+  runHook({ event: "UserPromptSubmit", input: promptOn, env });
+  runHook({ event: "PostToolUse", input: edit("a.txt"), env });
+  runHook({ event: "SessionStart", input: { session_id: SESSION, source: "compact" }, env });
+  assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block", "compact must not drop the gate");
+  runHook({ event: "SessionStart", input: { session_id: SESSION, source: "clear" }, env });
+  assert.deepEqual(runHook({ event: "Stop", input: stop, env }), {}, "clear must forget the session");
+});
+
+test("release-check flags a behaviour file the installed copy lacks changes", () => {
+  // Same version, but the installed copy carries an extra behaviour file.
+  const home = tempDir("advisor-mode-rc-extra-");
+  const plugins = path.join(home, "plugins");
+  const installed = path.join(plugins, "cache", "advisor-mode-plugins", "advisor-mode", "0.1.0");
+  fs.cpSync(path.join(HERE, ".."), installed, { recursive: true });
+  const manifest = path.join(installed, ".zcode-plugin", "plugin.json");
+  const parsed = JSON.parse(fs.readFileSync(manifest, "utf8"));
+  parsed.version = "0.1.0";
+  fs.writeFileSync(manifest, JSON.stringify(parsed, null, 2));
+  fs.mkdirSync(path.join(installed, "scripts"), { recursive: true });
+  fs.writeFileSync(path.join(installed, "scripts", "stale-extra.mjs"), "// not in this source\n");
+  fs.writeFileSync(path.join(plugins, "installed_plugins.json"), JSON.stringify({ plugins: [{ name: "advisor-mode", version: "0.1.0" }] }));
+
+  const run = () => spawnSync(process.execPath, [path.join(HERE, "..", "scripts", "release-check.mjs")], { env: { ...process.env, ZCODE_HOME: home, USERPROFILE: home, HOME: home }, encoding: "utf8" });
+  const out = run();
+  assert.equal(out.status, 1, out.stdout);
+  assert.match(out.stdout, /stale-extra\.mjs/);
+});
+
+test("release-check notices when the installed copy is missing", () => {
+  const home = tempDir("advisor-mode-rc-missing-");
+  const plugins = path.join(home, "plugins");
+  fs.mkdirSync(plugins, { recursive: true });
+  fs.writeFileSync(path.join(plugins, "installed_plugins.json"), JSON.stringify({ plugins: [{ name: "advisor-mode", version: "0.1.0" }] }));
+  const out = spawnSync(process.execPath, [path.join(HERE, "..", "scripts", "release-check.mjs")], { env: { ...process.env, ZCODE_HOME: home, USERPROFILE: home, HOME: home }, encoding: "utf8" });
+  assert.equal(out.status, 1, out.stdout);
+  assert.match(out.stdout, /missing/);
 });
 
 test("the hook manifest matches every tool the script handles", () => {

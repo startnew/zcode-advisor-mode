@@ -1,6 +1,6 @@
 # Advisor Mode for ZCode
 
-> **Status: release candidate (0.1.12).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
+> **Status: release candidate (0.1.13).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
 
 Let a cheap model do the work, and a stronger model check it.
 
@@ -94,6 +94,7 @@ Off by default. Turn on **Enforce final review** under **Settings → Plugin Man
 - Turns without edits are not affected.
 - At most one block per turn. If the executor still does not consult, the next stop is allowed.
 - Running `/advisor-mode:off` turns advisor mode off, and the gate with it.
+- The mode lives in a per-session state file: `/clear` forgets it, while `/compact` keeps it (the hook only resets on `clear`).
 - While on, each prompt gets one extra line of context telling the executor that advisor mode and the gate are active.
 - Files changed through Bash commands are invisible to the hook and are not gated.
 - Calling an advisor returns only a launch acknowledgement right away. The hook counts the consultation when the call is made; it does not check that the advisor actually answered.
@@ -200,7 +201,7 @@ A difference in `plugin.json` alone (only the `version` string) is not a behavio
 - The plugin installs from a local-directory marketplace; after install its skills are available and the three advisor files load in new sessions.
 - **ZCode does trigger the hooks**: ZCode's own log records one run of this plugin's hook for a subagent call.
 - **Plugin settings do not reach hooks**: verified on the current ZCode version, which is why the hook reads ZCode's own config file instead. This is based on the ZCode program's actual behaviour, not on its documentation. Verified end-to-end afterwards: the installed plugin's own log shows `flagSource: zcode-config` and both settings read as `true`.
-- **The two hook features have 47 unit tests** (26 for the excerpt, command detection, hook manifest, README invariants and the release check, 21 for the gate), all using simulated input and simulated session databases created inside the tests, including one where another process holds a write transaction while the hook reads. Creating that database is slow on this machine (about 0.5 s per commit), so the tests build theirs in a single transaction; the hook's own read-only query takes about 1 ms, or about 0.2 s on a 9600-row session. The same was verified against this machine's real database: a read-only query ran to completion in about 1 ms while another process held a write transaction, and returned only committed rows.
+- **The two hook features have 50 unit tests** (29 for the excerpt, command detection, hook manifest, README invariants, the release check and session lifecycle, 21 for the gate), all using simulated input and simulated session databases created inside the tests, including one where another process holds a write transaction while the hook reads. Creating that database is slow on this machine (about 0.5 s per commit), so the tests build theirs in a single transaction; the hook's own read-only query takes about 1 ms, or about 0.2 s on a 9600-row session. The same was verified against this machine's real database: a read-only query ran to completion in about 1 ms while another process held a write transaction, and returned only committed rows.
 - **A read-only query of the real session database works**: on this machine's actual database, the excerpt builder read the current session (9 and 243 user messages in two sessions) and produced 14.7–16.9KB briefs within the byte budget, without touching other sessions and without blocking ZCode's writes.
 - **Both hook features have now taken effect inside real ZCode sessions** (Windows 10, desktop app, ZCode 0.17.3, Node 24):
   - `/advisor` and `/advisor-mode:advisor` were both run for real. ZCode submits the **expanded** command body: the log shows `promptKind:"on"`, `expandedCommand:true`, and the session state file turns `"on":true`.

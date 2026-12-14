@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.13 (2026-12-14)
+
+- `release-check` now treats the advisor prompt template, all four short-command templates and both skills as **behaviour**, not docs, and flags behaviour files that exist only in the installed copy. Two tests cover the extra-file and missing-install cases.
+- Corrected a claim I had made about session state: `/clear` forgets the mode, `/compact` keeps it — the hook only resets on `clear`. Documented in both READMEs and covered by a test.
+- Tests: 50.
+
 ## 0.1.12 (2026-12-14)
 
 - Added `scripts/release-check.mjs`: compares the copy ZCode actually runs with this repository and separates **behaviour** files (hook, hooks manifest, commands, manifest with the version field masked) from **docs**. A version-only difference is reported as "behaviour identical", not as a regression.

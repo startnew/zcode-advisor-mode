@@ -55,8 +55,23 @@ const manifestSameIgnoringVersion = () => {
   return fs.existsSync(b) && strip(path.join(SOURCE, ".zcode-plugin", "plugin.json")) === strip(b);
 };
 
-const BEHAVIOUR = ["scripts/advisor-hook.mjs", "hooks/hooks.json", "commands/advisor.md", "commands/off.md", "commands/setup.md", "commands/uninstall.md"];
-const DOCS = ["README.md", "README_CN.md", "templates/short-commands/advisor.md", "templates/advisor.md"];
+const BEHAVIOUR = [
+  "scripts/advisor-hook.mjs",
+  "hooks/hooks.json",
+  "commands/advisor.md",
+  "commands/off.md",
+  "commands/setup.md",
+  "commands/uninstall.md",
+  // The advisor prompt itself: setup generates every advisor file from this template.
+  "templates/advisor.md",
+  "templates/short-commands/advisor.md",
+  "templates/short-commands/advisor-off.md",
+  "templates/short-commands/advisor-setup.md",
+  "templates/short-commands/advisor-uninstall.md",
+  "skills/advisor-mode-setup/SKILL.md",
+  "skills/advisor-mode-uninstall/SKILL.md",
+];
+const DOCS = ["README.md", "README_CN.md", "LICENSE", "NOTICE"];
 
 console.log(`source version:    ${sourceManifest.version}`);
 console.log(`installed version: ${entry.version}`);
@@ -72,6 +87,27 @@ const manifestSame = manifestSameIgnoringVersion();
 if (!manifestSame) behaviourSame = false;
 console.log(`  ${(manifestSame ? "same" : "differs").padEnd(8)} .zcode-plugin/plugin.json (version field masked)`);
 for (const rel of DOCS) console.log(`  ${compare(rel).padEnd(8)} ${rel} (docs)`);
+
+// A behaviour file the installed copy carries but this source does not is also a difference.
+if (fs.existsSync(installed)) {
+  const walk = (dir, base = dir) => {
+    if (!fs.existsSync(dir)) return [];
+    const out = [];
+    for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, item.name);
+      if (item.isDirectory()) out.push(...walk(full, base));
+      else out.push(path.relative(base, full));
+    }
+    return out;
+  };
+  for (const rel of ["scripts", "hooks", "commands", "templates", "skills"]) {
+    const extra = walk(path.join(installed, rel)).filter((f) => !fs.existsSync(path.join(SOURCE, rel, f)));
+    if (extra.length) {
+      behaviourSame = false;
+      console.log(`  extra    ${rel}: ${extra.join(", ")} (in the installed copy, not in this source)`);
+    }
+  }
+}
 
 if (!fs.existsSync(installed)) {
   console.log("\nVERDICT: the installed copy is missing. Reinstall from the marketplace.");
