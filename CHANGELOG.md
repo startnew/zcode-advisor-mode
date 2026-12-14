@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.11 (2026-12-14)
+
+- Review corrections to the new tables, each checked against the code:
+  - "cannot be skipped" was wrong: the gate blocks the stop **once per turn**, Bash edits are invisible, and any hook error lets the turn end.
+  - "one extra consultation per turn" was too strong: it applies only when a turn edited files and has not consulted since.
+  - 16384 is the excerpt **body** budget plus a little wrapping, not a cap on the whole advisor request.
+  - `flags.json` wins **as a whole** once valid; keys it omits count as `false` and nothing is merged from the config file. The how-to section now says so.
+  - The fallback row now mentions naming an advisor and asking a second one on a real disagreement, as the command text allows.
+  - The root README's "either spelling works" is now conditional on the short commands existing and not being shadowed.
+- A test now asserts the two tables and the precedence rule stay in both READMEs. Tests: 45.
+
 ## 0.1.10 (2026-12-14)
 
 - The settings comparison table's cost row no longer says "requests up to ~16KB": 16384 is the excerpt cap, so the wording now says the excerpt adds at most 16KB to that one call and is cut first when the 32KB output cap is tight.

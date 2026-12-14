@@ -1,6 +1,6 @@
 # Advisor Mode for ZCode
 
-> **Status: release candidate (0.1.10).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
+> **Status: release candidate (0.1.11).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
 
 Let a cheap model do the work, and a stronger model check it.
 
@@ -26,13 +26,13 @@ One-step tasks (fixing a sentence, explaining an error) normally do not trigger 
 | Feature | What it does | On by default | Who enforces it |
 |---|---|---|---|
 | Advisor mode | The executor consults a stronger subagent at four points: before substantive work, when stuck, before changing approach, when it believes the task is done | Off, per conversation (`/advisor`, or `/advisor-mode:advisor` before setup) | Prompt only — the executor decides; a cheap model may skip it |
-| Up to 3 advisors, fallback by priority | `advisor` first; `advisor-2`, `advisor-3` only when the previous call fails (quota, rate limit, error) | Configured at setup | Prompt only |
-| Reply prefix and advice section | Every reply starts with `咨询顾问（<advisor> / <model>）`; advice that changed the work is quoted verbatim under `顾问建议` | Always | Prompt only |
-| **Enforce final review** | A turn that edited files must consult an advisor after the last edit before it may end; otherwise it is sent back once | Off (setting `enforceFinalReview`) | **Hook — cannot be skipped** |
-| **Attach the real conversation** | An excerpt of the current conversation (read-only from ZCode's session database) is appended to each advisor call | Off (setting `attachTranscript`) | **Hook — automatic when on** |
+| Up to 3 advisors, fallback by priority | `advisor` first; on failure the next one in turn (quota, rate limit, error). You can also name an advisor, or ask a second one when you disagree on substance | Configured at setup | Prompt only |
+| Reply prefix and advice section | While advisor mode is on, every reply starts with `咨询顾问（<advisor> / <model>）`; advice that changed the work is quoted verbatim under `顾问建议` | Advisor mode on | Prompt only |
+| **Enforce final review** | A turn that edited files must consult an advisor after the last edit before it may end; otherwise it is sent back once | Off (setting `enforceFinalReview`) | **Hook — blocks the stop once per turn**; changes made through Bash are invisible, and any hook error lets the turn end |
+| **Attach the real conversation** | An excerpt of the current conversation (read-only from ZCode's session database) is appended to each advisor call | Off (setting `attachTranscript`) | **Hook — added automatically while on**; if it does not fit or cannot be read, the call goes through unchanged |
 | Short commands | `/advisor`, `/advisor-off`, `/advisor-setup`, `/advisor-uninstall`, written to `~/.zcode/commands/` | Created by setup | — |
 
-Read that fourth column carefully: only the two hook features are enforced by the program. The other three are instructions to the executor, and a weak or distracted executor can ignore them — which is exactly what "Enforce final review" exists to close for the finish line.
+Read that fourth column carefully: only the two hook features are enforced by the program, and even they are bounded (one block per turn, fail-open). The other three are instructions to the executor, and a weak or distracted executor can ignore them — which is exactly what "Enforce final review" exists to close for the finish line.
 
 ### The two settings, and how they differ
 
@@ -45,18 +45,20 @@ Read that fourth column carefully: only the two hook features are enforced by th
 | When it acts | At the moment the turn tries to end | At the moment the executor calls an advisor |
 | What it changes | Blocks the stop once and asks for a consultation | Rewrites that one advisor call, adding an excerpt |
 | Independent? | Yes — turning one on does not turn on the other | Yes |
-| Cost | One extra consultation per turn that edited files | The excerpt adds at most 16KB to that one advisor request; it is cut first if the hook's 32KB output cap is tight |
+| Cost | When a turn edited files and has not consulted since, it can add one consultation and its cost/time | The excerpt body is capped at about 16KB, plus a little wrapping; that is not a cap on the whole advisor request, and the excerpt is cut first when the 32KB hook output cap is tight |
 | Failure behaviour | Lets the turn end | Lets the call through unchanged |
 
 ### How to change them
 
+Two ways, and they are not merged: the settings page (or hand-editing the config file it writes) is one source, and `flags.json` is a separate override.
+
 | Way | What to do | Note |
 |---|---|---|
 | Settings page (recommended) | Settings → Plugin Management → Advisor Mode → Advanced, toggle the switch | ZCode writes the value into `~/.zcode/cli/config.json` under `plugins.options` |
-| Manual override file | Put `{"enforceFinalReview": true, "attachTranscript": false}` in `flags.json` in the plugin data directory, `~/.zcode/cli/plugins/data/advisor-mode@advisor-mode-plugins/` | Wins over the config file; handy when the settings page is unavailable |
-| Config file, by hand | Edit this plugin's entry under `plugins.options` in `~/.zcode/cli/config.json` | Same place the settings page writes; the hook only reads it |
+| Config file, by hand | Edit this plugin's entry under `plugins.options` in `~/.zcode/cli/config.json` | The same storage the settings page writes; the hook only reads it |
+| Override file | Put `{"enforceFinalReview": true, "attachTranscript": false}` in `flags.json` in `~/.zcode/cli/plugins/data/advisor-mode@advisor-mode-plugins/` | **As soon as this file is valid it wins as a whole**: a key you leave out counts as `false`, and nothing is merged from the config file |
 
-All three forms take effect at the **next hook run**; nothing needs a restart except a new session to pick up a changed advisor file. The diagnostic log's `flagSource` field records which source answered (`flags-file` or `zcode-config`).
+All of them take effect at the **next hook run**. A new session is only needed after changing an advisor file, not for the switches. The diagnostic log's `flagSource` field records which source answered (`flags-file` or `zcode-config`); see "How the settings reach the hook" below for the exact resolution order.
 
 ## Install
 
@@ -187,7 +189,7 @@ Look at the newest `hook-debug.log` line with `event` `PreToolUse` in the data d
 - The plugin installs from a local-directory marketplace; after install its skills are available and the three advisor files load in new sessions.
 - **ZCode does trigger the hooks**: ZCode's own log records one run of this plugin's hook for a subagent call.
 - **Plugin settings do not reach hooks**: verified on the current ZCode version, which is why the hook reads ZCode's own config file instead. This is based on the ZCode program's actual behaviour, not on its documentation. Verified end-to-end afterwards: the installed plugin's own log shows `flagSource: zcode-config` and both settings read as `true`.
-- **The two hook features have 44 unit tests** (23 for the excerpt, command detection and hook manifest, 21 for the gate), all using simulated input and simulated session databases created inside the tests, including one where another process holds a write transaction while the hook reads. Creating that database is slow on this machine (about 0.5 s per commit), so the tests build theirs in a single transaction; the hook's own read-only query takes about 1 ms, or about 0.2 s on a 9600-row session. The same was verified against this machine's real database: a read-only query ran to completion in about 1 ms while another process held a write transaction, and returned only committed rows.
+- **The two hook features have 45 unit tests** (24 for the excerpt, command detection, hook manifest and README invariants, 21 for the gate), all using simulated input and simulated session databases created inside the tests, including one where another process holds a write transaction while the hook reads. Creating that database is slow on this machine (about 0.5 s per commit), so the tests build theirs in a single transaction; the hook's own read-only query takes about 1 ms, or about 0.2 s on a 9600-row session. The same was verified against this machine's real database: a read-only query ran to completion in about 1 ms while another process held a write transaction, and returned only committed rows.
 - **A read-only query of the real session database works**: on this machine's actual database, the excerpt builder read the current session (9 and 243 user messages in two sessions) and produced 14.7–16.9KB briefs within the byte budget, without touching other sessions and without blocking ZCode's writes.
 - **Both hook features have now taken effect inside real ZCode sessions** (Windows 10, desktop app, ZCode 0.17.3, Node 24):
   - `/advisor` and `/advisor-mode:advisor` were both run for real. ZCode submits the **expanded** command body: the log shows `promptKind:"on"`, `expandedCommand:true`, and the session state file turns `"on":true`.

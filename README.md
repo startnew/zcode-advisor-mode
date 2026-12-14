@@ -8,9 +8,9 @@ ZCode plugin marketplace hosting **Advisor Mode** (顾问模式): a cheap execut
 
 ## Install
 
-In ZCode, open **Settings → Plugin Management → Discover**, click **+**, and add this repository (or a local clone's directory). Install **Advisor Mode**, start a new session, and run `/advisor-mode:setup`. This first run also creates the short commands (`/advisor`, `/advisor-off`, `/advisor-setup`, `/advisor-uninstall`); after that you can use either spelling.
+In ZCode, open **Settings → Plugin Management → Discover**, click **+**, and add this repository (or a local clone's directory). Install **Advisor Mode**, start a new session, and run `/advisor-mode:setup`. This first run also creates the short commands (`/advisor`, `/advisor-off`, `/advisor-setup`, `/advisor-uninstall`); once they exist and no same-named file of your own shadows them, either spelling works.
 
-在 ZCode 的 **设置 → 插件管理 → 发现** 里点 **+** 添加本仓库（或克隆到本地的目录），安装 **Advisor Mode**，新开会话后执行 `/advisor-mode:setup`。这一次运行同时会生成四个短命令（`/advisor`、`/advisor-off`、`/advisor-setup`、`/advisor-uninstall`）；之后两种写法都能用。
+在 ZCode 的 **设置 → 插件管理 → 发现** 里点 **+** 添加本仓库（或克隆到本地的目录），安装 **Advisor Mode**，新开会话后执行 `/advisor-mode:setup`。这一次运行同时会生成四个短命令（`/advisor`、`/advisor-off`、`/advisor-setup`、`/advisor-uninstall`）；等它们生成、且没有被你自己的同名文件占用时，两种写法都能用。
 
 Two optional switches in the plugin settings, both off by default: **enforce final review** (a turn that edited files must consult an advisor before it may end; hook-enforced) and **attach transcript** (experimental: an excerpt of the real conversation is appended to each advisor call, read read-only from ZCode's own session database, current session only; hook-enforced). Everything else the plugin does is prompt guidance the executor may skip. Full feature and settings tables, privacy notes and limits are in the plugin READMEs above.
 

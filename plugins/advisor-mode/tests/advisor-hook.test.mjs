@@ -229,6 +229,23 @@ test("an expanded /advisor is on even though its body mentions /advisor-off", ()
   assert.match(runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: pluginBody }, env: plugin.env }).hookSpecificOutput.additionalContext, /强制终审/);
 });
 
+test("both READMEs state the feature table, the settings table and the precedence rule", () => {
+  const readme = fs.readFileSync(path.join(HERE, "..", "README.md"), "utf8");
+  const readmeCn = fs.readFileSync(path.join(HERE, "..", "README_CN.md"), "utf8");
+  for (const text of [readme, readmeCn]) {
+    assert.match(text, /enforceFinalReview/);
+    assert.match(text, /attachTranscript/);
+  }
+  assert.match(readme, /\| Feature \| What it does \| On by default \| Who enforces it \|/);
+  assert.match(readmeCn, /\| 特性 \| 做什么 \| 默认 \| 谁在强制 \|/);
+  // The two bounds the tables must not overstate.
+  assert.match(readme, /blocks the stop once per turn/);
+  assert.match(readmeCn, /每轮最多拦一次/);
+  // flags.json wins as a whole; nothing is merged from the config file.
+  assert.match(readme, /wins as a whole/);
+  assert.match(readmeCn, /整份优先/);
+});
+
 test("the hook manifest matches every tool the script handles", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(HERE, "..", "hooks", "hooks.json"), "utf8"));
   const matcherOf = (event) => manifest.hooks[event].flatMap((entry) => (entry.matcher ?? "").split("|").filter(Boolean));
