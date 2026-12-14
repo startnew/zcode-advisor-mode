@@ -18,7 +18,7 @@
         "en": "Advisor mode for ZCode: a cheap main model does the work and consults stronger reviewer subagents before substantive work, when stuck, before changing approach, and before declaring the task complete.",
         "zh-CN": "ZCode 顾问模式：便宜的执行模型负责干活，在动手前、卡住时、准备换方向时、认为任务完成时，把工作写成简报交给更强的审阅子代理把关。"
       },
-      "version": "0.1.8",
+      "version": "0.1.9",
       "author": {
         "name": "start new"
       },

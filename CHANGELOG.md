@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.9 (2026-12-14)
+
+- Documentation: both plugin READMEs gained "Features at a glance" and "the two settings, and how they differ" tables, so each feature's default and — more importantly — who enforces it (prompt only vs hook) is visible at a glance.
+- Fixed a circular first-install instruction in three READMEs: they told a new user to run `/advisor-setup`, but the short commands are created by setup itself. First run now says `/advisor-mode:setup`; the short spelling is presented as the later form.
+- The claim "both spellings always work" is now conditional: only after setup has run and no same-named file of your own shadows the short command.
+- Release status is still "candidate": the clean-environment install chain has not been run.
+
 ## 0.1.8 (2026-12-14)
 
 - Attribution: the READMEs now credit the **Advisor** feature of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) (MIT, Copyright 2026 MiniMax Code) and the hook-gate idea from advisor-mode-for-zcode (Apache-2.0) as proper acknowledgements, and state plainly that no code or prompts were copied. A `NOTICE` file records the same, and ships inside the plugin directory.

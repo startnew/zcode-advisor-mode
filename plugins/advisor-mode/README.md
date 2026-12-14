@@ -1,6 +1,6 @@
 # Advisor Mode for ZCode
 
-> **Status: release candidate (0.1.8).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
+> **Status: release candidate (0.1.9).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
 
 Let a cheap model do the work, and a stronger model check it.
 
@@ -21,11 +21,38 @@ How it differs from advisor-mode-for-zcode: that plugin is always on for every s
 
 One-step tasks (fixing a sentence, explaining an error) normally do not trigger a consultation.
 
+## Features at a glance
+
+| Feature | What it does | On by default | Who enforces it |
+|---|---|---|---|
+| Advisor mode | The executor consults a stronger subagent at four points: before substantive work, when stuck, before changing approach, when it believes the task is done | Off, per conversation (`/advisor`, or `/advisor-mode:advisor` before setup) | Prompt only — the executor decides; a cheap model may skip it |
+| Up to 3 advisors, fallback by priority | `advisor` first; `advisor-2`, `advisor-3` only when the previous call fails (quota, rate limit, error) | Configured at setup | Prompt only |
+| Reply prefix and advice section | Every reply starts with `咨询顾问（<advisor> / <model>）`; advice that changed the work is quoted verbatim under `顾问建议` | Always | Prompt only |
+| **Enforce final review** | A turn that edited files must consult an advisor after the last edit before it may end; otherwise it is sent back once | Off (setting `enforceFinalReview`) | **Hook — cannot be skipped** |
+| **Attach the real conversation** | An excerpt of the current conversation (read-only from ZCode's session database) is appended to each advisor call | Off (setting `attachTranscript`) | **Hook — automatic when on** |
+| Short commands | `/advisor`, `/advisor-off`, `/advisor-setup`, `/advisor-uninstall`, written to `~/.zcode/commands/` | Created by setup | — |
+
+Read that fourth column carefully: only the two hook features are enforced by the program. The other three are instructions to the executor, and a weak or distracted executor can ignore them — which is exactly what "Enforce final review" exists to close for the finish line.
+
+### The two settings, and how they differ
+
+| | Enforce final review | Attach the real conversation |
+|---|---|---|
+| Setting key | `enforceFinalReview` | `attachTranscript` |
+| Where | Settings → Plugin Management → Advisor Mode → Advanced | Same page |
+| Default | `false` | `false` (experimental) |
+| Needs `node` on PATH | Yes | Yes, and a Node that supports `node:sqlite` |
+| When it acts | At the moment the turn tries to end | At the moment the executor calls an advisor |
+| What it changes | Blocks the stop once and asks for a consultation | Rewrites that one advisor call, adding an excerpt |
+| Independent? | Yes — turning one on does not turn on the other | Yes |
+| Cost | One extra consultation per turn that edited files | Larger advisor requests (up to ~16KB more) |
+| Failure behaviour | Lets the turn end | Lets the call through unchanged |
+
 ## Install
 
 1. In ZCode, open **Settings → Plugin Management → Discover**, click **+**, and add this repository (GitHub repository, or a local clone's directory).
 2. Find **Advisor Mode** in the marketplace list and click **Get / Install**.
-3. **Start a new session** and run `/advisor-setup` (or `/advisor-mode:setup`). The executor lists the models available to you, asks which ones to use as advisors and in which order, generates the advisor subagents and the four short commands in your user directory, and runs a connectivity test. Each user does this once.
+3. **Start a new session** and run `/advisor-mode:setup` — the long spelling, because the short `/advisor-setup` does not exist until this first run creates it. The executor lists the models available to you, asks which ones to use as advisors and in which order, generates the advisor subagents and the four short commands in your user directory, and runs a connectivity test. Each user does this once.
 4. Switch the main model to a cheap executor with `/model`, run `/advisor-mode:advisor` to turn advisor mode on, and send your task.
 
 ## Commands
@@ -46,7 +73,7 @@ The short commands are plain user commands, not plugin commands. Four consequenc
 - **A file you already have under the same name wins.** Setup never overwrites a command file that lacks this plugin's marker; it skips that one and tells you, and the long spelling keeps working.
 - **Remove the plugin's files before uninstalling the plugin.** Once the plugin is gone, its uninstall skill is gone too, so the four short commands (and the advisor subagents) would be left behind. Run `/advisor-uninstall` first.
 
-Both spellings always work.
+Both spellings work once setup has run and the short file is not shadowed by a same-named file of your own. Before that first run, only the long spelling exists.
 
 ## Enforce final review (optional)
 
