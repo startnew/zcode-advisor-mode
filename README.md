@@ -8,14 +8,20 @@ ZCode plugin marketplace hosting **Advisor Mode** (顾问模式): a cheap execut
 
 ## Install
 
-In ZCode, open **Settings → Plugin Management → Discover**, click **+**, and add this repository (or a local clone's directory). Install **Advisor Mode**, start a new session, and run `/advisor-mode:setup`.
+In ZCode, open **Settings → Plugin Management → Discover**, click **+**, and add this repository (or a local clone's directory). Install **Advisor Mode**, start a new session, and run `/advisor-setup` (or `/advisor-mode:setup`).
 
-在 ZCode 的 **设置 → 插件管理 → 发现** 里点 **+** 添加本仓库（或克隆到本地的目录），安装 **Advisor Mode**，新开会话后执行 `/advisor-mode:setup`。
+在 ZCode 的 **设置 → 插件管理 → 发现** 里点 **+** 添加本仓库（或克隆到本地的目录），安装 **Advisor Mode**，新开会话后执行 `/advisor-setup`（或 `/advisor-mode:setup`）。
 
 Two optional switches in the plugin settings, both off by default: **enforce final review** (a turn that edited files must consult an advisor before it may end) and **attach transcript** (experimental: an excerpt of the real conversation is appended to each advisor call, read read-only from ZCode's own session database, current session only). Details, privacy notes and limits are in the plugin READMEs above.
 
 插件设置里有两个可选开关，默认都关闭：**强制终审**（改过文件的一轮必须在结束前咨询顾问）和**随简报附上真实对话**（实验功能：只读地从 ZCode 会话数据库取出当前会话的摘录，附在每次顾问调用后面）。细节、隐私说明和限制见上面两份插件说明。
 
+## Credits
+
+The idea comes from the **Advisor** feature of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) (MIT, Copyright 2026 MiniMax Code), and the hook-gate idea from [advisor-mode-for-zcode](https://github.com/jannotix/advisor-mode-for-zcode) (Apache-2.0). No code or prompts were copied from either. See [NOTICE](NOTICE) for the full attribution.
+
+思路来自 [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) 的 **Advisor** 功能（MIT，Copyright 2026 MiniMax Code），Hook 关卡的想法来自 [advisor-mode-for-zcode](https://github.com/jannotix/advisor-mode-for-zcode)（Apache-2.0）。没有复制其中任何代码或提示词。完整归属声明见 [NOTICE](NOTICE)。
+
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).

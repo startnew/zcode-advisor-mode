@@ -1,7 +1,7 @@
 {
   "name": "advisor-mode",
   "displayName": "Advisor Mode",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Advisor mode for ZCode: a cheap main model does the work and consults stronger reviewer subagents before substantive work, when stuck, before changing approach, and before declaring the task complete.",
   "description_i18n": {
     "en": "Advisor mode for ZCode: a cheap main model does the work and consults stronger reviewer subagents before substantive work, when stuck, before changing approach, and before declaring the task complete.",

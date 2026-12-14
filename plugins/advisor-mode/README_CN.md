@@ -1,12 +1,14 @@
 # Advisor Mode for ZCode（顾问模式）
 
-> **状态：发布候选（0.1.7）。** 仅在 Windows 10、ZCode 0.17.3、Node 24 上实测；干净环境安装链（install → setup → 重启 → 升级 → uninstall）尚未跑过。「随简报附上真实对话」会只读 ZCode 自己的会话数据库，默认关闭。
+> **状态：发布候选（0.1.8）。** 仅在 Windows 10、ZCode 0.17.3、Node 24 上实测；干净环境安装链（install → setup → 重启 → 升级 → uninstall）尚未跑过。「随简报附上真实对话」会只读 ZCode 自己的会话数据库，默认关闭。
 
 让便宜的模型干活，让更强的模型把关。
 
 开启后，主模型（执行者）会在四个节点把手头的工作写成一份简报，交给一个更强的「顾问」子代理审阅，拿到建议再继续：动手写之前、卡住时、准备换方向时、认为任务完成时。顾问对照你的原话逐条核对需求，指出风险和现在就能执行的验证方法。最终结果仍由执行者交给你。
 
-思路参考了 MiniMax Code 的 Advisor 功能。可选的「强制终审」借鉴了 [advisor-mode-for-zcode](https://github.com/jannotix/advisor-mode-for-zcode) 用 Hook 做生命周期关卡的想法。两者都是独立实现，本插件没有使用它们的代码或提示词。
+思路参考了 [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) 的 **Advisor** 功能（`/advisor` / `--advisor`，搭配第二个模型做架构评审）。MiniMax Code 采用 MIT 许可，Copyright 2026 MiniMax Code。本插件**不是**它的复制：没有使用 MiniMax Code 的任何源码文件、提示词或代码片段。借用的只是思路——便宜的执行模型在固定节点咨询更强的模型——实现用的是 ZCode 自己的子代理与 Hook 机制，因此不需要额外的模型提供方席位。
+
+可选的「强制终审」借鉴了 [advisor-mode-for-zcode](https://github.com/jannotix/advisor-mode-for-zcode)（Apache-2.0）用 Hook 做生命周期关卡的想法。那个项目同样没有被复制，只共享了「拦住结束」这个点子，本插件的门是独立实现的。
 
 和 advisor-mode-for-zcode 的区别：那个插件启用后对所有会话常开，只有一个顾问，审阅的是改动本身，模型写死为作者自己的账号。本插件按对话开关，顾问可以有多个并按额度降级，审阅的是「有没有满足用户原话里的每一条要求」，模型由你在安装时选择。
 

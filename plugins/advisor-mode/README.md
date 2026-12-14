@@ -1,12 +1,14 @@
 # Advisor Mode for ZCode
 
-> **Status: release candidate (0.1.7).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
+> **Status: release candidate (0.1.8).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
 
 Let a cheap model do the work, and a stronger model check it.
 
 Once enabled, the main model (the executor) hands its work to a stronger "advisor" subagent at four points: before substantive work, when stuck, before changing approach, and when it believes the task is complete. The advisor checks the work against your own words, names risks, and gives checks you can run right now. The executor still delivers the final result.
 
-The idea is inspired by the Advisor feature of MiniMax Code. The optional "enforce final review" gate borrows the idea of lifecycle gates built from hooks from [advisor-mode-for-zcode](https://github.com/jannotix/advisor-mode-for-zcode). Both are independent implementations; this plugin contains none of their code or prompts.
+The idea is inspired by the **Advisor** feature of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) (`/advisor` / `--advisor`, pairing a second model for architectural review). MiniMax Code is MIT-licensed, Copyright 2026 MiniMax Code. This plugin is **not** a copy: no MiniMax Code source file, prompt or code snippet was used. What it borrows is the concept — a cheap executor that consults a stronger model at defined points — and it is implemented here with ZCode's own subagent and hook mechanisms, so it works without a second provider slot.
+
+The optional "enforce final review" gate borrows the idea of lifecycle gates built from hooks from [advisor-mode-for-zcode](https://github.com/jannotix/advisor-mode-for-zcode) (Apache-2.0). That project is not copied either; only the idea of blocking a stop is shared, and the gate here is implemented independently.
 
 How it differs from advisor-mode-for-zcode: that plugin is always on for every session once enabled, has a single advisor, reviews the diff itself, and pins the model to the author's own account. This plugin is switched on per conversation, supports several advisors with fallback by priority, reviews whether every requirement in the user's own words was met, and lets you choose the models at setup.
 

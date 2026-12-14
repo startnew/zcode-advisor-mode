@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8 (2026-12-14)
+
+- Attribution: the READMEs now credit the **Advisor** feature of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) (MIT, Copyright 2026 MiniMax Code) and the hook-gate idea from advisor-mode-for-zcode (Apache-2.0) as proper acknowledgements, and state plainly that no code or prompts were copied. A `NOTICE` file records the same, and ships inside the plugin directory.
+- The root README's install instructions now point at `/advisor-setup` (the short command), with the long spelling as the alternative.
+
 ## 0.1.7 (2026-12-14)
 
 - Fixed a real gap found in review: the `PostToolUse` matcher listed `Agent` but not `Task`, while the hook script handles both. A consultation made through `Task` would not have counted, so the Stop gate could have blocked a turn that had in fact consulted. Both matchers now list both tools, and a new manifest-level test fails if a tool the script handles is missing from either matcher.

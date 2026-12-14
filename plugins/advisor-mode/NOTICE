@@ -1,0 +1,32 @@
+Advisor Mode for ZCode (zcode-advisor-mode)
+Copyright 2026 start new
+
+This product's implementation is original. It contains no source code,
+prompt text, or other files copied from the projects credited below; the
+attribution is for ideas and for the projects that made this plugin possible.
+
+---------------------------------------------------------------------
+Idea credits
+---------------------------------------------------------------------
+
+MiniMax Code
+  https://github.com/MiniMax-AI/minimax-code
+  Copyright 2026 MiniMax Code
+  License: MIT
+  The "Advisor" concept — an optional second model that reviews the executor's
+  plan and work (`/advisor` / `--advisor`) — is inspired by MiniMax Code's
+  Advisor feature. No MiniMax Code source, prompt, or asset is included here.
+
+advisor-mode-for-zcode
+  https://github.com/jannotix/advisor-mode-for-zcode
+  License: Apache-2.0
+  The idea of using ZCode hooks as lifecycle gates (in particular, blocking a
+  turn from ending until an advisor has reviewed the work) is inspired by this
+  project. No file from it is included here.
+
+---------------------------------------------------------------------
+Bundled dependencies
+---------------------------------------------------------------------
+
+None. The plugin is plain Node.js (ES modules) and uses only Node built-ins,
+including node:sqlite for the optional read-only session-database query.
