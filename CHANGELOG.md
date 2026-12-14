@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.12 (2026-12-14)
+
+- Added `scripts/release-check.mjs`: compares the copy ZCode actually runs with this repository and separates **behaviour** files (hook, hooks manifest, commands, manifest with the version field masked) from **docs**. A version-only difference is reported as "behaviour identical", not as a regression.
+- Documented why a marketplace update may not be what ZCode runs until reinstalled, with the behaviour-vs-docs table, in both READMEs.
+- Two tests cover the check: a docs-only difference must exit 0, a changed hook must exit 1, and the script must not hard-code machine paths. Tests: 47.
+
 ## 0.1.11 (2026-12-14)
 
 - Review corrections to the new tables, each checked against the code:

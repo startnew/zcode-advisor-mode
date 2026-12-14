@@ -246,6 +246,54 @@ test("both READMEs state the feature table, the settings table and the precedenc
   assert.match(readmeCn, /整份优先/);
 });
 
+test("release-check tells a docs-only difference from a behaviour change", () => {
+  // Copy the plugin source into a throwaway home, register it as installed, and ask the
+  // release check to compare. Docs and the version field must not count as behaviour.
+  const home = tempDir("advisor-mode-rc-");
+  const plugins = path.join(home, "plugins");
+  const installed = path.join(plugins, "cache", "advisor-mode-plugins", "advisor-mode", "0.1.0");
+  fs.mkdirSync(installed, { recursive: true });
+  for (const rel of [
+    "scripts/advisor-hook.mjs",
+    "hooks/hooks.json",
+    "commands/advisor.md",
+    "commands/off.md",
+    "commands/setup.md",
+    "commands/uninstall.md",
+    ".zcode-plugin/plugin.json",
+    "README.md",
+    "README_CN.md",
+    "templates/advisor.md",
+    "templates/short-commands/advisor.md",
+  ]) {
+    fs.mkdirSync(path.dirname(path.join(installed, rel)), { recursive: true });
+    fs.copyFileSync(path.join(HERE, "..", rel), path.join(installed, rel));
+  }
+  // The installed manifest reports an older version; the docs differ. Behaviour is the same.
+  const manifest = path.join(installed, ".zcode-plugin", "plugin.json");
+  const parsed = JSON.parse(fs.readFileSync(manifest, "utf8"));
+  parsed.version = "0.1.0";
+  fs.writeFileSync(manifest, JSON.stringify(parsed, null, 2));
+  fs.writeFileSync(path.join(installed, "README.md"), "an older README\n");
+  fs.writeFileSync(path.join(plugins, "installed_plugins.json"), JSON.stringify({ plugins: [{ name: "advisor-mode", version: "0.1.0" }] }));
+
+  const run = () => spawnSync(process.execPath, [path.join(HERE, "..", "scripts", "release-check.mjs")], { env: { ...process.env, ZCODE_HOME: home, USERPROFILE: home, HOME: home }, encoding: "utf8" });
+  const docsOnly = run();
+  assert.equal(docsOnly.status, 0, docsOnly.stdout + docsOnly.stderr);
+  assert.match(docsOnly.stdout, /behaviour identical/);
+
+  // A real behaviour difference must be reported as such.
+  fs.writeFileSync(path.join(installed, "scripts", "advisor-hook.mjs"), "// stale hook\n");
+  const changed = run();
+  assert.equal(changed.status, 1, changed.stdout);
+  assert.match(changed.stdout, /behavioural files differ/);
+});
+
+test("release-check uses no machine-specific paths in its output contract", () => {
+  const source = fs.readFileSync(path.join(HERE, "..", "scripts", "release-check.mjs"), "utf8");
+  assert.doesNotMatch(source, /C:\\\\Users|E:\\\\code/, "paths must come from ZCODE_HOME or the home directory");
+});
+
 test("the hook manifest matches every tool the script handles", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(HERE, "..", "hooks", "hooks.json"), "utf8"));
   const matcherOf = (event) => manifest.hooks[event].flatMap((entry) => (entry.matcher ?? "").split("|").filter(Boolean));

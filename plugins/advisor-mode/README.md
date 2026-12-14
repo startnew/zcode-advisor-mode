@@ -1,6 +1,6 @@
 # Advisor Mode for ZCode
 
-> **Status: release candidate (0.1.11).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
+> **Status: release candidate (0.1.12).** Verified on Windows 10 with ZCode 0.17.3 and Node 24 only; the clean-environment install chain (install → setup → restart → upgrade → uninstall) has not been run yet. "Attach transcript" reads ZCode's own session database and is off by default.
 
 Let a cheap model do the work, and a stronger model check it.
 
@@ -185,11 +185,22 @@ Look at the newest `hook-debug.log` line with `event` `PreToolUse` in the data d
 
 ## What has been verified
 
+### Checking what is actually installed
+
+Plugin updates do not always reach the installed copy immediately: after pulling a new version from the marketplace, the copy ZCode runs stays at the old version until it is reinstalled. To tell a **real** behaviour change apart from a **docs-only** change, compare the copy ZCode runs with this repository:
+
+| File class | Files | What a difference means |
+|---|---|---|
+| Behaviour | `scripts/advisor-hook.mjs`, `hooks/hooks.json`, `commands/*.md`, `plugin.json` with the `version` field ignored | A real behaviour change — reinstall before comparing behaviour |
+| Docs | `README.md`, `README_CN.md`, `templates/short-commands/*` | Text only — the hooks are unaffected |
+
+A difference in `plugin.json` alone (only the `version` string) is not a behaviour change. This repository's release check does exactly that comparison and reports "behaviour identical (only the version field and docs differ)" or "behavioural files differ".
+
 - The user-directory advisor subagent mechanism (model binding, reasoning level, and a full consultation on a real task) has been verified with the ZCode desktop app on Windows 10.
 - The plugin installs from a local-directory marketplace; after install its skills are available and the three advisor files load in new sessions.
 - **ZCode does trigger the hooks**: ZCode's own log records one run of this plugin's hook for a subagent call.
 - **Plugin settings do not reach hooks**: verified on the current ZCode version, which is why the hook reads ZCode's own config file instead. This is based on the ZCode program's actual behaviour, not on its documentation. Verified end-to-end afterwards: the installed plugin's own log shows `flagSource: zcode-config` and both settings read as `true`.
-- **The two hook features have 45 unit tests** (24 for the excerpt, command detection, hook manifest and README invariants, 21 for the gate), all using simulated input and simulated session databases created inside the tests, including one where another process holds a write transaction while the hook reads. Creating that database is slow on this machine (about 0.5 s per commit), so the tests build theirs in a single transaction; the hook's own read-only query takes about 1 ms, or about 0.2 s on a 9600-row session. The same was verified against this machine's real database: a read-only query ran to completion in about 1 ms while another process held a write transaction, and returned only committed rows.
+- **The two hook features have 47 unit tests** (26 for the excerpt, command detection, hook manifest, README invariants and the release check, 21 for the gate), all using simulated input and simulated session databases created inside the tests, including one where another process holds a write transaction while the hook reads. Creating that database is slow on this machine (about 0.5 s per commit), so the tests build theirs in a single transaction; the hook's own read-only query takes about 1 ms, or about 0.2 s on a 9600-row session. The same was verified against this machine's real database: a read-only query ran to completion in about 1 ms while another process held a write transaction, and returned only committed rows.
 - **A read-only query of the real session database works**: on this machine's actual database, the excerpt builder read the current session (9 and 243 user messages in two sessions) and produced 14.7–16.9KB briefs within the byte budget, without touching other sessions and without blocking ZCode's writes.
 - **Both hook features have now taken effect inside real ZCode sessions** (Windows 10, desktop app, ZCode 0.17.3, Node 24):
   - `/advisor` and `/advisor-mode:advisor` were both run for real. ZCode submits the **expanded** command body: the log shows `promptKind:"on"`, `expandedCommand:true`, and the session state file turns `"on":true`.
@@ -210,6 +221,7 @@ plugins/advisor-mode/
   templates/advisor.md              advisor subagent template (placeholders filled by setup)
   hooks/hooks.json                  the 5 hooks shared by both features
   scripts/advisor-hook.mjs          the hook script (including excerpt parsing, budgeting and redaction)
+  scripts/release-check.mjs         compares the copy ZCode runs with this source, behaviour vs docs
   tests/advisor-hook.test.mjs       enforce-final-review unit tests (node --test)
   tests/attach-transcript.test.mjs  conversation excerpt unit tests (node --test)
 ```
