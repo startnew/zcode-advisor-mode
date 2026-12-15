@@ -16,9 +16,11 @@ plugins/advisor-mode/
   scripts/advisor-hook.mjs          the hook script (excerpt parsing, budgeting, redaction)
   scripts/release-check.mjs         compares the copy ZCode runs with this source
   tests/*.test.mjs                  unit tests (node --test)
+  docs/images/                      screenshots embedded in the two READMEs
 ```
 
-The plugin contains no absolute paths and no account-specific model ids.
+Apart from the screenshots under `docs/images/`, which show the author's own model ids, the
+plugin contains no absolute paths and no account-specific model ids.
 
 ## Versioning
 
@@ -49,8 +51,8 @@ confuses anyone who installed it.
 **Honest note about this project's own history**: version numbers 0.1.8 through 0.1.13 were
 assigned to documentation and tooling changes while this plugin was still in development. Under
 the rule above that was wrong: none of them changed what a user's ZCode runs, so the version
-stays at **0.1.7** and those changes are recorded in the changelog as unreleased corrections.
-The project follows the rule above from here on.
+stayed at **0.1.7** until the first behaviour change (0.2.0), which includes those corrections
+in the changelog. The project follows the rule above from here on.
 
 ## What has been verified
 
@@ -62,11 +64,12 @@ The project follows the rule above from here on.
   - `/advisor` and `/advisor-mode:advisor` were both run for real. ZCode submits the **expanded** command body: the log shows `promptKind:"on"`, `expandedCommand:true`, and the session state file turns `"on":true`.
   - An advisor call was rewritten: the log shows `briefBytes:6323` followed by `attached:true, attachmentBytes:12820, included:183`, and the advisor's actual model request contains the `advisor-mode:transcript-attached v1` marker followed by the excerpt header `（用户消息共 266 条；本次收录 183 条，省略 122 条）`. A rewriting hook does **not** need to return `permissionDecision`; the ZCode program applies `updatedInput` on its own, and the call went through without a prompt.
   - The Stop gate blocked a turn that edited a file without consulting (`"result":"block"`, state `blocks:1`), and **let the next turn end** once an advisor had been consulted (`"result":"pass"`, `lastConsultSeq > lastEditSeq`).
-  - A regression fixed in 0.1.4: the expanded body of the on-command contains the sentence "until you run /advisor-off", which an earlier version read as an off-command. Detection now reads the command name only.
+  - A regression fixed in 0.1.4: the expanded body of the on-command contained the sentence "until you run /advisor-off", which an earlier version read as an off-command. Detection now reads the command name only. (The 0.2.0 command body no longer mentions /advisor-off.)
 - **Unit tests**: run `node --test plugins/advisor-mode/tests/*.test.mjs`. They use simulated input and simulated session databases created inside the tests, including one where another process holds a write transaction while the hook reads. The hook's own read-only query takes about 1 ms, or about 0.2 s on a 9600-row session.
 - **A read-only query of the real session database works**: on this machine's database, the excerpt builder read the current session (9 and 243 user messages in two sessions) and produced 14.7–16.9KB briefs within the byte budget, without touching other sessions and without blocking ZCode's writes.
-- **Not yet verified**: a clean-environment install chain (install → setup → restart → upgrade → uninstall) on another machine or fresh user directory; macOS and Linux. Treat the current release as a release candidate until that chain is run.
+- **Clean-environment install chain**: install → setup → restart → upgrade → uninstall has been run. macOS and Linux remain untested.
 - Plugin-bundled subagents **are** loaded by the current client, but only after a turn boundary or a new session: a plugin that declares `agents` does not see them in the session where it was installed. Because of that delay, the plugin still does not rely on them and has setup write the advisors to the user directory instead.
+- **0.2.0 changes** (one-shot advisor mode and the over-scope review check): covered by the unit tests only; they have not been run in a real ZCode session yet.
 
 ## Checking what is actually installed
 

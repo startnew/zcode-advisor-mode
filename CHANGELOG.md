@@ -1,23 +1,41 @@
 # Changelog
 
-## Unreleased corrections (no version change)
+## 0.2.0 (2026-12-15)
 
-Documentation, tests and developer tooling only. Nothing a user's ZCode runs changed,
-so the version stays at **0.1.7**.
+First behaviour change since 0.1.7 (version numbers 0.1.8 through 0.1.13 were assigned to
+documentation and tooling changes and withdrawn; those corrections are included here).
 
-- `scripts/release-check.mjs` compares the copy ZCode runs with this source and separates
-  **behaviour** files (hook, hooks manifest, commands, templates, skills, manifest with the
-  version field masked) from docs. It now also flags runnable files this source has but the
-  behaviour list omits.
-- Feature and settings tables in both READMEs: each feature's default, and whether a prompt
-  or a hook enforces it; plus a side-by-side table of the two settings.
-- Corrected wording: the gate blocks a stop **once per turn**, 16384 bytes is the excerpt
-  **body** budget, and `flags.json` wins **as a whole**.
-- Fixed a circular first-install instruction: the first run must use `/advisor-mode:setup`,
-  because setup is what creates the short commands.
-- Documented that `/clear` forgets advisor mode while `/compact` keeps it.
-- Developer notes moved out of the user READMEs into `DEVELOPMENT.md`; the READMEs now say
-  which environment was tested, and that a failing hook lets the session continue.
+- **Advisor mode is now per message.** `/advisor` and `/advisor-mode:advisor` apply only to
+  the user message that contains the command; put the command and the task in the same
+  message. The next message without the command does not consult advisors, does not carry
+  the reply prefix, and is not gated by "enforce final review". The hook reads the mode from
+  the current prompt only instead of carrying it across the conversation.
+- The advisor prompt now checks whether the executor went beyond the user's request
+  (unrequested abstractions, dependencies, files or process) and points out such items with
+  evidence, without treating them as requirements. Inspired by ponytail's minimalism idea
+  (idea credit only; no prompt text copied).
+- Upgrade note: plugin upgrades do not refresh the copies under `~/.zcode/agents/` or
+  `~/.zcode/commands/`. After upgrading, rerun `/advisor-setup` (or `/advisor-mode:setup`)
+  and confirm the overwrite to get the updated advisor template and the updated short
+  command text.
+- Documentation, tests and tooling corrections included in this release:
+  - `scripts/release-check.mjs` compares the copy ZCode runs with this source and separates
+    **behaviour** files (hook, hooks manifest, commands, templates, skills, manifest with the
+    version field masked) from docs. It now also flags runnable files this source has but the
+    behaviour list omits.
+  - Feature and settings tables in both READMEs: each feature's default, and whether a prompt
+    or a hook enforces it; plus a side-by-side table of the two settings.
+  - Corrected wording: the gate blocks a stop **once per turn**, 16384 bytes is the excerpt
+    **body** budget, and `flags.json` wins **as a whole**.
+  - Fixed a circular first-install instruction: the first run must use `/advisor-mode:setup`,
+    because setup is what creates the short commands.
+  - Documented that the hook resets its per-session state on `/clear` and keeps it on `/compact`.
+  - Developer notes moved out of the user READMEs into `DEVELOPMENT.md`; the READMEs now say
+    which environment was tested, and that a failing hook lets the session continue.
+  - Both READMEs now include screenshots under `docs/images/`: choosing advisor models at setup,
+    the setup confirmation table, and an advisor running in its panel with the brief.
+  - Both plugin READMEs and `DEVELOPMENT.md` now record that the clean-environment install chain
+    (install → setup → restart → upgrade → uninstall) has been run; macOS and Linux remain untested.
 - Tests: 53.
 
 ## 0.1.7 (2026-12-14)

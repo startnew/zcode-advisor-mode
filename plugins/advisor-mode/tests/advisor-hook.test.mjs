@@ -105,8 +105,9 @@ test("a new prompt resets the turn counters", () => {
   runHook({ event: "UserPromptSubmit", input: promptOn, env });
   runHook({ event: "PostToolUse", input: edit("a.txt"), env });
   assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block");
-  runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: "继续" }, env });
-  assert.deepEqual(runHook({ event: "Stop", input: stop, env }), {});
+  runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: "/advisor 继续" }, env });
+  runHook({ event: "PostToolUse", input: edit("b.txt"), env });
+  assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block", "the new turn starts with a fresh block budget");
 });
 
 test("/advisor-mode:off and the short /advisor-off disarm the gate, in raw and expanded form", () => {
@@ -159,11 +160,18 @@ test("the short /advisor turns the mode on, and the other short commands do not"
   }
 });
 
-test("mode stays on across prompts that carry no marker, and stays off when never enabled", () => {
+test("advisor mode applies only to the message that runs the command, not later plain messages", () => {
   const { env } = gateOn();
   runHook({ event: "UserPromptSubmit", input: promptOn, env });
-  runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: "继续" }, env });
   runHook({ event: "PostToolUse", input: edit("a.txt"), env });
+  assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block");
+  // A later prompt without the command does not carry the mode over.
+  assert.deepEqual(runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: "继续" }, env }), {});
+  runHook({ event: "PostToolUse", input: edit("b.txt"), env });
+  assert.deepEqual(runHook({ event: "Stop", input: stop, env }), {});
+  // Running the command again arms it for that message only.
+  runHook({ event: "UserPromptSubmit", input: { session_id: SESSION, prompt: "/advisor 继续" }, env });
+  runHook({ event: "PostToolUse", input: edit("c.txt"), env });
   assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block");
 
   const other = gateOn();
@@ -262,7 +270,7 @@ test("the user READMEs stay user-facing, and developer notes live in DEVELOPMENT
   assert.match(development, /Bump it when the package changes what a user's ZCode will run/);
   assert.match(development, /Do not bump it for changes that a user never receives/);
   // The project must be straight about its own history rather than renumbering published versions.
-  assert.match(development, /version\s+stays at \*\*0\.1\.7\*\*/);
+  assert.match(development, /version\s+stayed at \*\*0\.1\.7\*\*/);
 });
 
 test("release-check tells a docs-only difference from a behaviour change", () => {

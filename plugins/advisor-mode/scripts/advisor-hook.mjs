@@ -55,7 +55,7 @@ const BLOCK_REASON =
   "如果所有顾问都不可用，在回复里如实说明原因，然后结束。";
 
 const ON_REMINDER =
-  "顾问模式处于开启状态，并且已开启强制终审：这一轮只要改了文件，就必须在改完之后咨询顾问（advisor、advisor-2 或 advisor-3）才能结束。";
+  "本条请求开启了顾问模式，并且已开启强制终审：这一轮只要改了文件，就必须在改完之后咨询顾问（advisor、advisor-2 或 advisor-3）才能结束。";
 
 /** Only secret shapes with a distinctive prefix are masked; this is best effort, not a guarantee. */
 const SECRET_PATTERNS = [
@@ -660,7 +660,8 @@ export function runHook({ event, input = {}, env = process.env, data = dataDir(e
   if (event === "UserPromptSubmit") {
     const prompt = typeof input.prompt === "string" ? input.prompt : "";
     const fromPrompt = detectOn(prompt, ON_NAMES, OFF_NAMES);
-    const on = fromPrompt ?? state.on === true;
+    // The mode is per message: only the prompt that runs the command turns it on.
+    const on = fromPrompt === true;
     state.on = on;
     freshTurn(state);
     saveState(file, state);

@@ -18,9 +18,9 @@ Two optional switches in the plugin settings, both off by default: **enforce fin
 
 ## Credits
 
-The idea comes from the **Advisor** feature of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) (MIT, Copyright 2026 MiniMax Code), and the hook-gate idea from [advisor-mode-for-zcode](https://github.com/jannotix/advisor-mode-for-zcode) (Apache-2.0). No code or prompts were copied from either. See [NOTICE](NOTICE) for the full attribution.
+The idea comes from the **Advisor** feature of [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) (MIT, Copyright 2026 MiniMax Code), the hook-gate idea from [advisor-mode-for-zcode](https://github.com/jannotix/advisor-mode-for-zcode) (Apache-2.0), and the check for work beyond the request from [ponytail](https://github.com/DietrichGebert/ponytail) (MIT, Copyright (c) 2026 DietrichGebert). No code or prompts were copied from any of them. See [NOTICE](NOTICE) for the full attribution.
 
-思路来自 [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) 的 **Advisor** 功能（MIT，Copyright 2026 MiniMax Code），Hook 关卡的想法来自 [advisor-mode-for-zcode](https://github.com/jannotix/advisor-mode-for-zcode)（Apache-2.0）。没有复制其中任何代码或提示词。完整归属声明见 [NOTICE](NOTICE)。
+思路来自 [MiniMax Code](https://github.com/MiniMax-AI/minimax-code) 的 **Advisor** 功能（MIT，Copyright 2026 MiniMax Code），Hook 关卡的想法来自 [advisor-mode-for-zcode](https://github.com/jannotix/advisor-mode-for-zcode)（Apache-2.0），「是否超出用户要求」的审阅维度参考了 [ponytail](https://github.com/DietrichGebert/ponytail)（MIT，Copyright (c) 2026 DietrichGebert）。没有复制其中任何代码或提示词。完整归属声明见 [NOTICE](NOTICE)。
 
 ## License
 

@@ -24,6 +24,14 @@ advisor-mode-for-zcode
   turn from ending until an advisor has reviewed the work) is inspired by this
   project. No file from it is included here.
 
+ponytail
+  https://github.com/DietrichGebert/ponytail
+  Copyright (c) 2026 DietrichGebert
+  License: MIT
+  The review check for work beyond the user's request (unrequested abstractions,
+  dependencies, files or process) is inspired by ponytail's minimalism idea.
+  No ponytail source, prompt, or asset is included here.
+
 ---------------------------------------------------------------------
 Bundled dependencies
 ---------------------------------------------------------------------
