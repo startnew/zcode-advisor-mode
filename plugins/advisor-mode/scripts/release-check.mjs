@@ -57,6 +57,7 @@ const manifestSameIgnoringVersion = () => {
 
 const BEHAVIOUR = [
   "scripts/advisor-hook.mjs",
+  "scripts/read-transcript.mjs",
   "hooks/hooks.json",
   "commands/advisor.md",
   "commands/off.md",

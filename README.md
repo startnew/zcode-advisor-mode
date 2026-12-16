@@ -12,9 +12,9 @@ In ZCode, open **Settings → Plugin Management → Discover**, click **+**, and
 
 在 ZCode 的 **设置 → 插件管理 → 发现** 里点 **+** 添加本仓库（或克隆到本地的目录），安装 **Advisor Mode**，新开会话后执行 `/advisor-mode:setup`。这一次运行同时会生成四个短命令（`/advisor`、`/advisor-off`、`/advisor-setup`、`/advisor-uninstall`）；等它们生成、且没有被你自己的同名文件占用时，两种写法都能用。
 
-Two optional switches in the plugin settings, both off by default: **enforce final review** (a turn that edited files must consult an advisor before it may end; hook-enforced) and **attach transcript** (experimental: an excerpt of the real conversation is appended to each advisor call, read read-only from ZCode's own session database, current session only; hook-enforced). Everything else the plugin does is prompt guidance the executor may skip. Full feature and settings tables, privacy notes and limits are in the plugin READMEs above.
+Three optional switches in the plugin settings, all off by default: **enforce final review** (a turn that edited files must consult an advisor before it may end; hook-enforced), **attach transcript** (experimental: an excerpt of the real conversation is appended to each advisor call, read read-only from ZCode's own session database; hook-enforced), and **full transcript** (experimental: the advisor can read the complete current-session record, including all tool calls and results, through a read-only helper script; hook-enforced instruction). Everything else the plugin does is prompt guidance the executor may skip. Full feature and settings tables, privacy notes and limits are in the plugin READMEs above.
 
-插件设置里有两个可选开关，默认都关闭：**强制终审**（改过文件的一轮必须在结束前咨询顾问；由钩子强制）和**随简报附上真实对话**（实验功能：只读地从 ZCode 会话数据库取出当前会话的摘录，附在每次顾问调用后面；由钩子强制）。插件其余行为都只是提示词指引，执行者可以跳过。完整的特性表、开关对比表、隐私说明和限制见上面两份插件说明。
+插件设置里有三个可选开关，默认都关闭：**强制终审**（改过文件的一轮必须在结束前咨询顾问；由钩子强制）、**随简报附上真实对话**（实验功能：只读地从 ZCode 会话数据库取出当前会话的摘录，附在每次顾问调用后面；由钩子强制）和**完整对话**（实验功能：顾问可通过只读脚本读取本次会话的完整记录，包括所有工具调用和结果；由钩子附加说明）。插件其余行为都只是提示词指引，执行者可以跳过。完整的特性表、开关对比表、隐私说明和限制见上面两份插件说明。
 
 ## Credits
 

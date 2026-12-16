@@ -2,7 +2,7 @@
 /**
  * advisor-mode lifecycle hooks.
  *
- * Two independent settings, both off by default:
+ * Three independent settings, all off by default:
  *
  *   enforceFinalReview  A turn that edited files must consult an advisor subagent
  *                       after the last edit before it may end (Stop gate).
@@ -10,6 +10,8 @@
  *                       excerpt of the real conversation is appended to the brief. The
  *                       excerpt is read, read-only, from ZCode's own session database
  *                       for the current session only.
+ *   fullTranscript      (experimental) Append a read-only helper command so the advisor
+ *                       can page through the complete current-session transcript itself.
  *
  * Protocol (ZCode hooks): one JSON line on stdin, a JSON object on stdout.
  * This script always exits 0 and prints nothing unless it has a protocol
@@ -44,6 +46,25 @@ const TOOL_OUTPUT_BYTES = 400;
 const NOTIFICATION_BYTES = 3000;
 
 const ATTACH_MARKER = "<!-- advisor-mode:transcript-attached v1 -->";
+const FULL_MARKER = "<!-- advisor-mode:full-transcript v1 -->";
+const FULL_SCRIPT = fileURLToPath(new URL("./read-transcript.mjs", import.meta.url));
+
+function shellQuote(value) {
+  return `'${String(value).replace(/'/g, "'\\''")}'`;
+}
+
+function buildFullTranscriptBlock(sessionId, dbFile) {
+  const command = `node ${shellQuote(FULL_SCRIPT)} --db ${shellQuote(dbFile)} --session ${shellQuote(sessionId)}`;
+  return [
+    FULL_MARKER,
+    "## 完整对话读取说明（插件自动附加，不是执行者写的）",
+    "本次对话的完整记录可以从 ZCode 的会话数据库只读读取（只查当前会话，不写文件）。需要核对执行者的转述，或查看简报省略的工具调用和结果时，用 Bash 运行：",
+    "```bash",
+    command,
+    "```",
+    "脚本默认每次最多输出 12000 字节，结尾会给出下一页命令；可以用 `--offset <字符位置>` 和 `--max-bytes <字节数>` 翻页。按需阅读即可，不必每次读完；分页读取对话记录的工具调用不计入顾问模板里的 10 次核对限制。记录包含用户/助手消息、工具调用输入与输出、后台通知，不包含推理过程和系统提示；已尽力脱敏，但仍可能含敏感信息，只用于本次审阅，不要写入文件。如果不需要，按原简报审阅即可。",
+  ].join("\n");
+}
 
 /** Command names that turn the mode on or off, in both spellings. */
 const ON_NAMES = new Set(["advisor", "advisor-mode:advisor"]);
@@ -97,19 +118,20 @@ function readZCodeConfig(env, home) {
 }
 
 /**
- * Finds the two settings. ZCode does not pass plugin settings to hooks (verified against the
+ * Finds the three settings. ZCode does not pass plugin settings to hooks (verified against the
  * ZCode program), so two sources are tried in order, and the one that answered is logged:
  *   1. flags.json in the plugin data directory, as a manual override;
  *   2. ZCode's own config file, where the plugin settings page stores plugin options.
- * When nothing is found both settings are off and the hook stays inert.
+ * When nothing is found all settings are off and the hook stays inert.
  */
 export function resolveFlags(env, data, home, pluginId = env.ZCODE_PLUGIN_ID) {
-  const flags = { enforce: false, attach: false };
+  const flags = { enforce: false, attach: false, full: false };
   try {
     const manual = JSON.parse(fs.readFileSync(path.join(data, "flags.json"), "utf8"));
     if (manual && typeof manual === "object") {
       flags.enforce = manual.enforceFinalReview === true;
       flags.attach = manual.attachTranscript === true;
+      flags.full = manual.fullTranscript === true;
       return { flags, source: "flags-file" };
     }
   } catch {}
@@ -123,6 +145,7 @@ export function resolveFlags(env, data, home, pluginId = env.ZCODE_PLUGIN_ID) {
     if (key !== undefined) {
       flags.enforce = options[key]?.enforceFinalReview === true;
       flags.attach = options[key]?.attachTranscript === true;
+      flags.full = options[key]?.fullTranscript === true;
       return { flags, source: "zcode-config" };
     }
     return { flags, source: "no-entry-for-plugin" };
@@ -593,14 +616,15 @@ export function runHook({ event, input = {}, env = process.env, data = dataDir(e
   const { flags, source: flagSource } = resolveFlags(env, data, home);
   const enforce = flags.enforce;
   const attach = flags.attach;
+  const full = flags.full;
 
   if (event === "SessionStart") {
-    // One line per session even when both settings are off: it tells a hook that never acts apart from a hook that never runs.
-    logLine(data, { event, source: input.source, enforce, attach, flagSource, node: process.version, pluginDataProvided: Boolean(env.ZCODE_PLUGIN_DATA) });
+    // One line per session even when all settings are off: it tells a hook that never acts apart from a hook that never runs.
+    logLine(data, { event, source: input.source, enforce, attach, full, flagSource, node: process.version, pluginDataProvided: Boolean(env.ZCODE_PLUGIN_DATA) });
     if (enforce && input.source === "clear") deleteState(statePath(data, input.session_id));
     return {};
   }
-  if (!enforce && !attach) return {};
+  if (!enforce && !attach && !full) return {};
 
   const sessionId = input.session_id ?? input.sessionId;
   const file = statePath(data, sessionId);
@@ -611,17 +635,63 @@ export function runHook({ event, input = {}, env = process.env, data = dataDir(e
   const report = (extra) => logLine(data, { event, tool: tool || undefined, ...extra });
 
   if (event === "PreToolUse") {
-    if (!attach || !ADVISOR_AGENTS.has(subagent)) return {};
+    if (!(attach || full) || !ADVISOR_AGENTS.has(subagent)) return {};
     const brief = typeof toolInput.prompt === "string" ? toolInput.prompt : "";
-    if (brief.includes("advisor-mode:transcript-attached")) return {};
+    const wantAttach = attach && !brief.includes("advisor-mode:transcript-attached");
+    const wantFull = full && !brief.includes("advisor-mode:full-transcript");
+    if (!wantAttach && !wantFull) return {};
 
     const target = sessionDbFile(env, home);
-    const started = performance.now();
-    const session = readSessionRows(sessionId, target.file);
-    report({
+    let prompt = brief;
+    let fullApplied = false;
+    let fullReason;
+    if (wantFull) {
+      if (!sessionId) fullReason = "no-session-id";
+      else {
+        try {
+          fs.accessSync(target.file, fs.constants.R_OK);
+        } catch {
+          fullReason = "db-unreadable";
+        }
+        if (!fullReason) {
+          const block = buildFullTranscriptBlock(sessionId, target.file);
+          const candidate = `${brief}\n\n${block}`;
+          const candidateOutput = JSON.stringify({
+            hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput: { ...toolInput, prompt: candidate } },
+          });
+          if (utf8(candidateOutput) <= MAX_OUTPUT_BYTES) {
+            prompt = candidate;
+            fullApplied = true;
+          } else {
+            fullReason = "over-byte-budget";
+          }
+        }
+      }
+    }
+
+    const baseReport = {
       subagent,
       briefBytes: utf8(brief),
       dbSource: target.source,
+      hasSessionId: Boolean(sessionId),
+    };
+    const fullReport = wantFull ? { fullTranscript: fullApplied, fullReason } : {};
+
+    if (!wantAttach) {
+      report({ ...baseReport, ...fullReport });
+      if (!fullApplied) return {};
+      return {
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          updatedInput: { ...toolInput, prompt },
+        },
+      };
+    }
+
+    const started = performance.now();
+    const session = readSessionRows(sessionId, target.file);
+    const sessionReport = {
+      ...baseReport,
       sessionReason: session.ok ? undefined : session.reason,
       sessionStage: session.ok ? undefined : session.stage,
       sessionErrorCode: session.ok ? undefined : session.errorCode,
@@ -630,13 +700,22 @@ export function runHook({ event, input = {}, env = process.env, data = dataDir(e
       userMessages: session.ok ? session.userMessages : undefined,
       recentRows: session.ok ? session.recentRows : undefined,
       notifications: session.ok ? session.notifications : undefined,
-      hasSessionId: Boolean(sessionId),
-    });
-    if (!session.ok) return {};
+      ...fullReport,
+    };
+    if (!session.ok) {
+      report(sessionReport);
+      if (!fullApplied) return {};
+      return {
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          updatedInput: { ...toolInput, prompt },
+        },
+      };
+    }
 
-    const result = buildBriefWithExcerpt({ brief, rows: session.rows, toolInput, sourceLabel: "ZCode 会话数据库" });
+    const result = buildBriefWithExcerpt({ brief: prompt, rows: session.rows, toolInput, sourceLabel: "ZCode 会话数据库" });
     report({
-      subagent,
+      ...sessionReport,
       attached: result.attached,
       reason: result.reason,
       attachmentBytes: result.attachmentBytes,
@@ -646,7 +725,15 @@ export function runHook({ event, input = {}, env = process.env, data = dataDir(e
       omitted: result.omitted,
       counts: result.counts,
     });
-    if (!result.attached) return {};
+    if (!result.attached) {
+      if (!fullApplied) return {};
+      return {
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          updatedInput: { ...toolInput, prompt },
+        },
+      };
+    }
     return {
       hookSpecificOutput: {
         hookEventName: "PreToolUse",

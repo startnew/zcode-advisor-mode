@@ -430,34 +430,36 @@ test("settings come from ZCode's own config file, located from the plugin data d
   const home = freshHome();
   const pluginData = path.join(home, ".zcode", "cli", "plugins", "data", "advisor-mode@advisor-mode-plugins");
   fs.mkdirSync(pluginData, { recursive: true });
-  storeOptions(home, { "advisor-mode@advisor-mode-plugins": { enforceFinalReview: true, attachTranscript: true } });
+  storeOptions(home, { "advisor-mode@advisor-mode-plugins": { enforceFinalReview: true, attachTranscript: true, fullTranscript: true } });
   const env = { ZCODE_PLUGIN_DATA: pluginData, ZCODE_PLUGIN_ID: "advisor-mode@advisor-mode-plugins" };
-  assert.deepEqual(resolveFlags(env, pluginData, home), { flags: { enforce: true, attach: true }, source: "zcode-config" });
+  assert.deepEqual(resolveFlags(env, pluginData, home), { flags: { enforce: true, attach: true, full: true }, source: "zcode-config" });
   runHook({ event: "UserPromptSubmit", input: promptOn, env });
   runHook({ event: "PostToolUse", input: edit("a.txt"), env });
   assert.equal(runHook({ event: "Stop", input: stop, env }).decision, "block");
 
-  storeOptions(home, { "advisor-mode@advisor-mode-plugins": { enforceFinalReview: false, attachTranscript: false } });
-  assert.deepEqual(resolveFlags(env, pluginData, home), { flags: { enforce: false, attach: false }, source: "zcode-config" });
+  storeOptions(home, { "advisor-mode@advisor-mode-plugins": { enforceFinalReview: false, attachTranscript: false, fullTranscript: false } });
+  assert.deepEqual(resolveFlags(env, pluginData, home), { flags: { enforce: false, attach: false, full: false }, source: "zcode-config" });
 });
 
 test("settings are also found through the home directory, and a bare plugin name matches too", () => {
   const home = freshHome();
   storeOptions(home, { "advisor-mode": { attachTranscript: true } });
-  assert.deepEqual(resolveFlags({}, "/no-flags-file-here", home), { flags: { enforce: false, attach: true }, source: "zcode-config" });
+  assert.deepEqual(resolveFlags({}, "/no-flags-file-here", home), { flags: { enforce: false, attach: true, full: false }, source: "zcode-config" });
 });
 
 test("flags.json overrides the config file", () => {
   const home = freshHome();
-  storeOptions(home, { "advisor-mode@advisor-mode-plugins": { enforceFinalReview: true, attachTranscript: true } });
+  storeOptions(home, { "advisor-mode@advisor-mode-plugins": { enforceFinalReview: true, attachTranscript: true, fullTranscript: true } });
   const dir = tempDir("advisor-mode-flags-");
-  assert.deepEqual(resolveFlags({}, dir, home), { flags: { enforce: true, attach: true }, source: "zcode-config" });
+  assert.deepEqual(resolveFlags({}, dir, home), { flags: { enforce: true, attach: true, full: true }, source: "zcode-config" });
   fs.writeFileSync(path.join(dir, "flags.json"), JSON.stringify({ enforceFinalReview: false, attachTranscript: true }));
-  assert.deepEqual(resolveFlags({}, dir, home), { flags: { enforce: false, attach: true }, source: "flags-file" });
+  assert.deepEqual(resolveFlags({}, dir, home), { flags: { enforce: false, attach: true, full: false }, source: "flags-file" });
+  fs.writeFileSync(path.join(dir, "flags.json"), JSON.stringify({ fullTranscript: true }));
+  assert.deepEqual(resolveFlags({}, dir, home), { flags: { enforce: false, attach: false, full: true }, source: "flags-file" });
 });
 
-test("with nothing stored, both settings are off and the hook says why", () => {
-  assert.deepEqual(resolveFlags({}, "/no-flags-file-here", freshHome()), { flags: { enforce: false, attach: false }, source: "config-unreadable" });
+test("with nothing stored, all settings are off and the hook says why", () => {
+  assert.deepEqual(resolveFlags({}, "/no-flags-file-here", freshHome()), { flags: { enforce: false, attach: false, full: false }, source: "config-unreadable" });
   const home = freshHome();
   storeOptions(home, {});
   assert.equal(resolveFlags({}, "/no-flags-file-here", home).source, "no-entry-for-plugin");
@@ -473,6 +475,7 @@ test("every session writes one diagnostic line, even when both settings are off"
   assert.equal(entry.event, "SessionStart");
   assert.equal(entry.enforce, false);
   assert.equal(entry.attach, false);
+  assert.equal(entry.full, false);
   assert.ok(entry.flagSource && entry.node && typeof entry.pluginDataProvided === "boolean");
 });
 

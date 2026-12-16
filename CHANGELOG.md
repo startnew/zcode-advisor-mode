@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.1 (2026-12-16)
+
+- Optional **fullTranscript** setting (experimental, off by default): when the executor calls
+  an advisor, the hook appends a short read-only helper command and instructions to that
+  call's prompt. Using Bash, the advisor can page through the complete current-session record
+  — all user/assistant text, every tool call's input and output, and background notifications
+  — through the new read-only `scripts/read-transcript.mjs` helper. The helper reads the ZCode
+  session database read-only, writes nothing, applies the same best-effort redaction, and
+  prints the exact next-page command. The hook output cap still applies (only the small
+  instruction is appended); if it does not fit or the database is unreadable, the call goes
+  through with the brief alone. Independent of `attachTranscript`.
+- Conflict handling is now explicit: replies can carry `与顾问有分歧` or `顾问不可用（原因）`
+  in addition to `顾问无异议` / `顾问建议`; when the executor's firsthand evidence contradicts
+  a specific piece of advice it states the conflict, the evidence and its action, and only
+  re-consults with new evidence when the disagreement affects correctness. The advisor prompt
+  now withdraws or corrects earlier advice when new evidence overturns it.
+- Adapted from the behavior of Claude Code's advisor tool (behavior reference only; no Claude
+  Code code or prompt text copied). Upgrade note: plugin upgrades do not refresh the copies
+  under `~/.zcode/agents/` or `~/.zcode/commands/`; rerun `/advisor-setup` (or
+  `/advisor-mode:setup`) after upgrading to refresh the advisor template and short commands.
+- Tests: 61.
+
 ## 0.2.0 (2026-12-15)
 
 First behaviour change since 0.1.7 (version numbers 0.1.8 through 0.1.13 were assigned to

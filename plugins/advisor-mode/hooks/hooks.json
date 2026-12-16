@@ -1,5 +1,5 @@
 {
-  "description": "advisor-mode hooks: optional final-review gate and optional transcript excerpt. Inert unless a setting is on.",
+  "description": "advisor-mode hooks: optional final-review gate, transcript excerpt, and full-transcript read instructions. Inert unless a setting is on.",
   "hooks": {
     "SessionStart": [
       {

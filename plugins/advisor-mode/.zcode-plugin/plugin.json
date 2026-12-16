@@ -1,7 +1,7 @@
 {
   "name": "advisor-mode",
   "displayName": "Advisor Mode",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Advisor mode for ZCode: a cheap main model does the work and consults stronger reviewer subagents before substantive work, when stuck, before changing approach, and before declaring the task complete.",
   "description_i18n": {
     "en": "Advisor mode for ZCode: a cheap main model does the work and consults stronger reviewer subagents before substantive work, when stuck, before changing approach, and before declaring the task complete.",
@@ -30,6 +30,12 @@
     "attachTranscript": {
       "title": "随简报附上真实对话（实验功能）",
       "description": "开启后，执行者每次调用顾问时，钩子会把本次对话的摘录（有长度上限，已尽力脱敏）自动附在简报后面。摘录只读地取自 ZCode 的会话数据库，只查当前会话，不落盘；它会被发送给顾问所用模型的提供方，可能包含脱敏未覆盖的密钥和个人内容。出错或超长时原样调用。需要 PATH 上的 node 支持 node:sqlite。",
+      "type": "boolean",
+      "default": false
+    },
+    "fullTranscript": {
+      "title": "允许顾问读取完整对话（实验功能）",
+      "description": "开启后，执行者每次调用顾问时，钩子会在请求里附上只读读取本次对话完整记录（用户/助手消息、所有工具调用及结果、后台通知）的说明和命令；顾问按需用 Bash 运行插件自带的只读脚本分段读取。脚本只读当前会话的 ZCode 会话数据库，不写文件，已尽力脱敏；完整记录会进入顾问模型上下文并发给其提供方，可能包含敏感信息。需要 PATH 上的 node 支持 node:sqlite。出错或放不下时顾问按原简报继续。",
       "type": "boolean",
       "default": false
     }

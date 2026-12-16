@@ -7,13 +7,14 @@ Developer-facing material for Advisor Mode. The user-facing docs are
 
 ```
 plugins/advisor-mode/
-  .zcode-plugin/plugin.json         manifest, including the two settings
+  .zcode-plugin/plugin.json         manifest, including the settings
   commands/                         advisor / off / setup / uninstall
   skills/                           setup and uninstall procedures
   templates/advisor.md              advisor subagent template (placeholders filled by setup)
   templates/short-commands/         the four short user-level commands written by setup
   hooks/hooks.json                  the 5 hooks shared by both features
   scripts/advisor-hook.mjs          the hook script (excerpt parsing, budgeting, redaction)
+  scripts/read-transcript.mjs       read-only paged full-transcript reader (fullTranscript setting)
   scripts/release-check.mjs         compares the copy ZCode runs with this source
   tests/*.test.mjs                  unit tests (node --test)
   docs/images/                      screenshots embedded in the two READMEs
@@ -59,7 +60,7 @@ in the changelog. The project follows the rule above from here on.
 - The user-directory advisor subagent mechanism (model binding, reasoning level, and a full consultation on a real task) has been verified with the ZCode desktop app on Windows 10.
 - The plugin installs from a local-directory marketplace; after install its skills are available and the advisor files load in new sessions.
 - **ZCode does trigger the hooks**: ZCode's own log records one run of this plugin's hook for a subagent call.
-- **Plugin settings do not reach hooks**: verified on the current ZCode version, which is why the hook reads ZCode's own config file instead. This is based on the ZCode program's actual behaviour, not on its documentation. Verified end-to-end afterwards: the installed plugin's own log shows `flagSource: zcode-config` and both settings read as `true`.
+- **Plugin settings do not reach hooks**: verified on the current ZCode version, which is why the hook reads ZCode's own config file instead. This is based on the ZCode program's actual behaviour, not on its documentation. Verified end-to-end afterwards: the installed plugin's own log shows `flagSource: zcode-config` and the settings read as `true`.
 - **Both hook features have taken effect inside real ZCode sessions** (Windows 10, desktop app, ZCode 0.17.3, Node 24):
   - `/advisor` and `/advisor-mode:advisor` were both run for real. ZCode submits the **expanded** command body: the log shows `promptKind:"on"`, `expandedCommand:true`, and the session state file turns `"on":true`.
   - An advisor call was rewritten: the log shows `briefBytes:6323` followed by `attached:true, attachmentBytes:12820, included:183`, and the advisor's actual model request contains the `advisor-mode:transcript-attached v1` marker followed by the excerpt header `（用户消息共 266 条；本次收录 183 条，省略 122 条）`. A rewriting hook does **not** need to return `permissionDecision`; the ZCode program applies `updatedInput` on its own, and the call went through without a prompt.
@@ -70,6 +71,7 @@ in the changelog. The project follows the rule above from here on.
 - **Clean-environment install chain**: install → setup → restart → upgrade → uninstall has been run. macOS and Linux remain untested.
 - Plugin-bundled subagents **are** loaded by the current client, but only after a turn boundary or a new session: a plugin that declares `agents` does not see them in the session where it was installed. Because of that delay, the plugin still does not rely on them and has setup write the advisors to the user directory instead.
 - **0.2.0 changes** (one-shot advisor mode and the over-scope review check): covered by the unit tests only; they have not been run in a real ZCode session yet.
+- **0.2.1 changes** (optional fullTranscript reader and conflict-handling rules): covered by the unit tests only. The helper script was smoke-tested read-only against this machine's session database; the four prerequisites for the advisor-driven path — the advisor subagent's Bash can read the session database read-only, the Bash output limit, parts being persisted before PreToolUse, and a usable session id — still need a real ZCode session check.
 
 ## Checking what is actually installed
 
